@@ -171,6 +171,19 @@ module "devcontainer_features" {
   required_approving_review_count = 1
 }
 
+module "software_factory" {
+  source = "./modules/github-repository"
+
+  name        = "software-factory"
+  description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
+  visibility  = "public"
+  topics      = ["infrastructure", "software-factory"]
+  auto_init   = false # History arrives by push, so no initial commit.
+
+  enable_branch_protection        = true
+  required_approving_review_count = 1
+}
+
 module "gitops" {
   source = "./modules/github-repository"
 
