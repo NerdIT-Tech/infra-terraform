@@ -33,7 +33,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0019](0019-move-per-repo-ci-roles-out-of-bootstrap.md) | Move per-repo CI IAM role generation out of bootstrap/, into the main repo | Accepted — supersedes 0010, amends 0017; amended by 0020; own role pair moved to state-backend.tf by 0026 |
 | [0020](0020-modularize-ci-roles.md) | Modularize per-repo CI IAM role generation into `modules/aws/tf-iams` | Accepted — amends 0019 |
 | [0021](0021-migrate-plan-apply-actions-to-shared-repo.md) | Migrate `terraform-pr.yml`/`terraform-apply.yml`'s composite actions to NerdIT-Tech/.github | Accepted |
-| [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Accepted |
+| [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Superseded by 0043 |
 | [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted |
 | [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015; amended by 0035 |
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
@@ -46,6 +46,10 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0033](0033-tf-iams-owns-role-naming-and-extra-policies.md) | tf-iams attaches extra policies and owns the role-name convention | Accepted — extends 0027, 0028, 0032 |
 | [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
 | [0035](0035-plan-lock-with-opt-in-plan-command.md) | One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock | Accepted — amends 0024, 0005, 0037; extends 0004 |
-| [0036](0036-tf-iams-typed-inputs.md) | tf-iams takes one `config` object with module-owned defaults | Accepted — extends 0031, 0032, 0033 |
+| [0036](0036-tf-iams-typed-inputs.md) | tf-iams takes one `config` object with module-owned defaults | Accepted — extends 0031, 0032, 0033; validation mechanism amended by 0041 |
 | [0037](0037-single-terraform-changed-predicate.md) | "Terraform-changing PR" is defined once and checked against the apply paths | Accepted — extends 0015, 0024; amended by 0035 |
 | [0039](0039-terraform-workflow-session-setup.md) | Workflow session setup stays per job; required check names are tested against job names | Accepted — extends 0010, 0029 |
+| [0040](0040-retire-moved-blocks.md) | Accumulated `moved` blocks are retired once every state has applied them | Proposed — extends 0026, 0028, 0032, 0033 |
+| [0041](0041-tf-iams-config-keys-derived-from-locals.md) | tf-iams `config` validations derive from the key locals | Accepted — amends 0036 |
+| [0042](0042-repo-module-owns-ci-identity.md) | The repository module owns its CI role pair through an optional `ci` object | Accepted — extends 0009, 0030, 0031; reopens 0019/0031 file choice |
+| [0043](0043-delete-github-app-installation-module.md) | Delete the uncalled `github-app-installation` module | Accepted — supersedes 0022 |

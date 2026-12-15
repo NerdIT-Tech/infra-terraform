@@ -18,23 +18,15 @@ teams/permissions/etc. as they're added later.
   IAM role pair: OIDC trust (branches, GitHub Actions environment, and/or
   specific workflow files) plus scoped Terraform state S3 access
   ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
-- `modules/github-app-installation/` — reusable module wrapping
-  `github_app_installation_repositories`, the authoritative/declarative
-  resource for which repos an already-installed GitHub App can access. It
-  doesn't create the App itself — GitHub has no API for that outside the
-  interactive manifest flow — see
-  [Adding a managed App installation](#adding-a-managed-app-installation).
 - `repositories.tf` — one `module` block per repository this org manages,
   including `infra-terraform` itself
   ([ADR-0023](docs/adr/0023-manage-infra-terraform-repo-via-normal-pipeline.md)).
-- `github-app-installations.tf` — one `module` block per GitHub App
-  installation whose repository access this org manages.
-- `ci-roles.tf` — one `modules/aws/tf-iams` call per entry in
-  `local.ci_repositories`, generating an AWS plan/apply IAM role pair for
-  every Terraform-consuming repo *other than* `infra-terraform` itself (see
+- CI role pairs — a repo's AWS plan/apply IAM roles come from the optional
+  `ci` argument on its `modules/github-repository` call (see
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
-  [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md), and
-  [ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
+  [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
+  [ADR-0020](docs/adr/0020-modularize-ci-roles.md), and
+  [ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
 - `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
@@ -53,44 +45,29 @@ a new module name and `name`, and adjust the other arguments. See
 state only what differs from it
 ([ADR-0029](docs/adr/0029-repo-module-owns-policy-via-profiles.md)).
 
-If the repo also needs an App installation or CI roles, reference it as
+If the repo also needs an App installation, reference it as
 `module.<name>.name`, never as a string
 ([ADR-0030](docs/adr/0030-repo-identity-by-module-output.md)).
 
-### Adding a managed App installation
+### App installation access
 
-GitHub Apps themselves can't be created via Terraform — the API only
-supports the interactive manifest flow or the web UI, never a plain
-declarative call. What Terraform *can* manage is which repos an
-already-installed App has access to.
-
-> **Not usable from CI today.** The underlying API only accepts a user token,
-> not the App installation token CI uses, so applies fail with a 403. See the
-> update in [ADR-0022](docs/adr/0022-github-app-installation-repo-access.md).
-
-1. Create the App (same shape as [Authentication's one-time
-   setup](#one-time-setup) below, but for the new App instead of this
-   repo's own): **Settings → Developer settings → GitHub Apps → New GitHub
-   App**, set the permissions it actually needs, then install it on
-   `NerdIT-Tech`.
-2. During install, choose **Only select repositories** — Terraform manages
-   the selection from here, so it's fine to start with none/any subset.
-3. Note the installation's ID from its URL
-   (`github.com/organizations/NerdIT-Tech/settings/installations/<id>`).
-4. Copy the commented-out example block in `github-app-installations.tf`,
-   give it a module name, and set `installation_id` and the full list of
-   `repositories` it should have access to, as `module.<repo>.name`
-   references. This list is authoritative —
-   any repo added to the installation outside Terraform is removed on the
-   next apply.
+GitHub Apps can't be created via Terraform, and this repo no longer manages
+which repos an installed App can access. Do that by hand in the GitHub UI
+(**Settings → Installations → Configure**). See
+[ADR-0043](docs/adr/0043-delete-github-app-installation-module.md) for why
+and what a replacement would need.
 
 ### Adding a Terraform-consuming repo
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Add an entry to `local.ci_repositories` in `ci-roles.tf` with
-`repo_name = module.<repo>.name`, its `state_keys` and,
-optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
+this. Set the module's `ci` argument in `repositories.tf` (see gitops's
+block): `github_owner = var.github_owner`, `oidc_provider_arn`,
+`state_bucket_arn` (as gitops does, from `trust-root.tf`), and a `config`
+with its `state_keys` and, optionally
+([ADR-0020](docs/adr/0020-modularize-ci-roles.md)); never set `repo_name`,
+the module supplies it from its own name
+([ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a
   GitHub Actions environment other than `"production"` — see
@@ -107,7 +84,8 @@ optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
   specific workflow file names (e.g. `"terraform-pr.yml"`), matched against
   the OIDC `job_workflow_ref` claim.
 
-Merge that PR, then read the new role's ARNs from this repo's own outputs
+Also add `<repo> = module.<repo>.ci_role_arns` to the `ci_role_arns` output in
+`outputs.tf`. Merge that PR, then read the new role's ARNs from that output
 (e.g. `ci_role_arns["<repo>"].plan`/`.apply`) and set them as *that* repo's
 own `TF_AWS_PLAN_ROLE_ARN`/`TF_AWS_APPLY_ROLE_ARN` Actions variables —
 same shape as this repo's own wiring below, just for the other repo.
@@ -151,11 +129,7 @@ token ([ADR-0001](docs/adr/0001-github-app-auth.md)).
    - **Contents**: Read & write (branch protection, initial commit)
    - **Metadata**: Read-only (required baseline)
    - Add more later as this repo grows to manage more asset types (e.g.
-     **Members**/**Administration** at the org level for teams, or
-     **Organization administration** if this App will manage *other* Apps'
-     installation repository access via `modules/github-app-installation`
-     — TODO: confirm the exact permission GitHub requires for that call
-     once it's actually exercised).
+     **Members**/**Administration** at the org level for teams).
 3. Create the App, note the **App ID**.
 4. Generate a **private key** (downloads a `.pem` file) — store it somewhere
    outside this repo, e.g. a secrets manager or local path excluded from git.
@@ -232,7 +206,7 @@ assuming one of two IAM roles defined in `trust-root.tf`:
    - `TF_AWS_APPLY_ROLE_ARN` — `infra_terraform_role_arns.apply` output
 
 No AWS secrets are needed — auth is OIDC role assumption, not static keys.
-`TF_STATE_BUCKET` doubles as `ci-roles.tf`'s `state_bucket_name` input (see
+`TF_STATE_BUCKET` doubles as the state bucket name input (see
 the workflows' `TF_VAR_state_bucket_name` env var) — no separate variable
 to add for that.
 
