@@ -2,7 +2,7 @@ name: Terraform Plan Command
 
 # `/plan` and `/unlock` PR comments, and releasing the plan lock when a PR
 # closes unmerged (ADR-0035). The plan lock itself is an S3 object; see the
-# terraform-plan-lock action in NerdIT-Tech/.github.
+# terraform-plan-lock-{acquire,check,release} actions in NerdIT-Tech/.github.
 #
 # Security shape: `issue_comment` workflows run the DEFAULT branch's copy of
 # this file with the plan role's `ref:refs/heads/main` OIDC subject (already
@@ -106,9 +106,8 @@ jobs:
       - name: Take the plan lock
         id: acquire
         if: steps.cmd.outputs.name == 'plan' && steps.pr.outputs.ok == 'true'
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-acquire@terraform-plan-lock-acquire/v1
         with:
-          op: acquire
           pr-number: ${{ github.event.issue.number }}
           actor: ${{ github.event.comment.user.login }}
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
@@ -192,9 +191,8 @@ jobs:
       - name: Force-release the plan lock
         id: unlock
         if: steps.cmd.outputs.name == 'unlock' && steps.authz.outputs.ok == 'true'
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
         with:
-          op: release
           force: "true"
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -225,9 +223,8 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
 
       # No-op unless this PR is the holder.
-      - uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+      - uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
         with:
-          op: release
           pr-number: ${{ github.event.pull_request.number }}
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}

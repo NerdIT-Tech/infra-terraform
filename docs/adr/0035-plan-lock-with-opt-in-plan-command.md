@@ -23,7 +23,9 @@ A repo-wide **plan lock** (see `GLOSSARY.md`) is one S3 object,
 `<state key>.planlock`, next to the state. Acquisition is an S3 conditional
 write (`If-None-Match: *`), the same primitive as `use_lockfile` (ADR-0010),
 so two PRs racing for it can't both win. The logic is the
-`terraform-plan-lock` composite action in `NerdIT-Tech/.github` (ADR-0021).
+`terraform-plan-lock-acquire`, `-check` and `-release` composite actions in
+`NerdIT-Tech/.github` (ADR-0021), one action per operation so each is released
+and pinned on its own.
 
 - **Scope:** only PRs whose diff touches Terraform files (the existing
   `tf-changed` filter). Every other PR still runs `Plan` as a green no-op, so
@@ -86,7 +88,8 @@ This change can't plan itself. Its `.tf` edits make `Plan` require a lock that
 needs the new IAM grant (hand-applied, ADR-0028), an unreleased action tag, and
 a `/plan` command that only exists on `main` once merged. Ship it in order:
 
-1. Release `terraform-plan-lock` in `NerdIT-Tech/.github`.
+1. Release `terraform-plan-lock-acquire`, `-check` and `-release` in
+   `NerdIT-Tech/.github`.
 2. Hand-apply the `modules/aws/tf-iams` change on its own, with admin
    credentials, under the old workflows. Then confirm on the real bucket that
    a lock `check` with no lock present reports `free` and not `AccessDenied`.
@@ -147,7 +150,7 @@ a `/plan` command that only exists on `main` once merged. Ship it in order:
   release step runs only after a successful apply. The lock then stays held by
   the merged PR. Use `/unlock`. A later successful apply from `main` for a
   different PR does not release it.
-- The `terraform-plan-lock` action must make release safe against a concurrent
+- The `terraform-plan-lock-release` action must make release safe against a concurrent
   acquire: delete only if the object still names the releasing holder
   (conditional on its ETag). `release-on-close` and `/plan` are not serialized
   with each other, so this protection lives in the action. Verify it before

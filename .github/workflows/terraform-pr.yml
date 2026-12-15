@@ -115,9 +115,8 @@ jobs:
       # command's job, so an unreviewed push can never claim it.
       - id: lock
         if: steps.tf-changed.outputs.terraform == 'true'
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-check@terraform-plan-lock-check/v1
         with:
-          op: check
           pr-number: ${{ github.event.pull_request.number }}
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}

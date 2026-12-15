@@ -158,9 +158,8 @@ jobs:
       # A direct push has neither, so there's nothing to release.
       - name: Release PR plan lock
         if: needs.plan.outputs.pr-number != '' || github.event_name == 'workflow_dispatch'
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
         with:
-          op: release
           pr-number: ${{ needs.plan.outputs.pr-number }}
           force: ${{ github.event_name == 'workflow_dispatch' }}
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
