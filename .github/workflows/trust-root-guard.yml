@@ -1,0 +1,33 @@
+name: Trust root guard
+
+# Offline check of the trust-root file boundary (ADR-0028, ADR-0038). No
+# cloud credentials. Advisory until added to the terraform_iac profile's
+# required_status_checks (ADR-0038).
+on:
+  pull_request:
+    paths:
+      - "*.tf"
+      - ".github/scripts/trust-root-guard.py"
+      - ".github/scripts/testdata/**"
+      - ".github/workflows/trust-root-guard.yml"
+
+concurrency:
+  group: trust-root-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Trust root boundary
+    runs-on: ubuntu-latest
+    steps:
+      # Same major-tag pin as the other workflows' checkout step.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Self-test the guard
+        run: python3 .github/scripts/trust-root-guard.py --self-test
+      - name: Check the repository
+        run: python3 .github/scripts/trust-root-guard.py
