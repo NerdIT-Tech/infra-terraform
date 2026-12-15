@@ -1,6 +1,8 @@
 locals {
   # Policy defaults per repository shape (ADR-0029). Every key is overridable
-  # by the matching module variable; null means "use the profile".
+  # through var.policy (ADR-0034); a null or omitted attribute means "use the
+  # profile". To add a knob: add the key to each profile below and one
+  # optional(...) attribute to var.policy.
   profiles = {
     standard = {
       auto_init                       = true
@@ -40,20 +42,10 @@ locals {
     }
   }
 
-  p = local.profiles[var.profile]
-
-  effective = {
-    auto_init                       = var.auto_init != null ? var.auto_init : local.p.auto_init
-    has_wiki                        = var.has_wiki != null ? var.has_wiki : local.p.has_wiki
-    has_projects                    = var.has_projects != null ? var.has_projects : local.p.has_projects
-    allow_squash_merge              = var.allow_squash_merge != null ? var.allow_squash_merge : local.p.allow_squash_merge
-    allow_merge_commit              = var.allow_merge_commit != null ? var.allow_merge_commit : local.p.allow_merge_commit
-    allow_rebase_merge              = var.allow_rebase_merge != null ? var.allow_rebase_merge : local.p.allow_rebase_merge
-    delete_branch_on_merge          = var.delete_branch_on_merge != null ? var.delete_branch_on_merge : local.p.delete_branch_on_merge
-    enable_branch_protection        = var.enable_branch_protection != null ? var.enable_branch_protection : local.p.enable_branch_protection
-    required_approving_review_count = var.required_approving_review_count != null ? var.required_approving_review_count : local.p.required_approving_review_count
-    required_status_checks          = var.required_status_checks != null ? var.required_status_checks : local.p.required_status_checks
-  }
+  effective = merge(
+    local.profiles[var.profile],
+    { for k, v in var.policy : k => v if v != null },
+  )
 }
 
 resource "github_repository" "this" {
