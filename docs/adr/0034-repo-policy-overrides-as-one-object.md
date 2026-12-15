@@ -1,6 +1,6 @@
 # ADR-0034: Repository policy overrides are one `policy` object variable
 
-**Status:** Accepted — amends 0029 (variable shape only)
+**Status:** Accepted — amends 0029 (variable shape only); amended by 0049 (unknown keys are not rejected by an object type; `policy` is now `any` validated against the profile keys)
 **Date:** 2026-12-15
 
 ## Context

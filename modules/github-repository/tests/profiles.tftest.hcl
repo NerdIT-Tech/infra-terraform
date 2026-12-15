@@ -285,7 +285,7 @@ run "ci_config_must_not_set_repo_name" {
 }
 
 # Ruleset details (ADR-0045): protects the default branch, active, blocks
-# deletion and force-push, lets org admins bypass unless enforce_admins.
+# deletion and force-push, lets org admins bypass unless policy.enforce_admins.
 run "ruleset_protects_default_branch" {
   command = plan
 
@@ -305,7 +305,7 @@ run "enforce_admins_removes_bypass" {
   command = plan
 
   variables {
-    enforce_admins = true
+    policy = { enforce_admins = true }
   }
 
   assert {
@@ -460,3 +460,142 @@ run "auto_merge_policy_override" {
   }
 }
 
+
+# ADR-0049: has_issues, vulnerability_alerts and the three ruleset knobs moved
+# from top-level variables into the profiles. Each profile must resolve them
+# to the old variable defaults.
+run "moved_knobs_standard" {
+  command = plan
+
+  assert {
+    condition = (
+      github_repository.this.has_issues == true &&
+      length(github_repository_vulnerability_alerts.this) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].require_code_owner_review == false &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "standard profile must keep has_issues, vulnerability alerts, no code-owner review, signed commits and the admin bypass"
+  }
+}
+
+run "moved_knobs_adopted_legacy" {
+  command = plan
+
+  variables {
+    profile = "adopted_legacy"
+  }
+
+  assert {
+    condition = (
+      github_repository.this.has_issues == true &&
+      length(github_repository_vulnerability_alerts.this) == 1 &&
+      local.effective.require_code_owner_reviews == false &&
+      local.effective.require_signed_commits == true &&
+      local.effective.enforce_admins == false
+    )
+    error_message = "adopted_legacy profile must keep has_issues, vulnerability alerts and the old ruleset knob defaults"
+  }
+}
+
+run "moved_knobs_adopted_legacy_with_protection" {
+  command = plan
+
+  variables {
+    profile = "adopted_legacy"
+    policy  = { enable_branch_protection = true }
+  }
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].rules[0].pull_request[0].require_code_owner_review == false &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "adopted_legacy with protection turned on must use the old ruleset knob defaults"
+  }
+}
+
+run "moved_knobs_terraform_iac" {
+  command = plan
+
+  variables {
+    profile = "terraform_iac"
+  }
+
+  assert {
+    condition = (
+      github_repository.this.has_issues == true &&
+      length(github_repository_vulnerability_alerts.this) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].require_code_owner_review == false &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "terraform_iac profile must keep has_issues, vulnerability alerts, no code-owner review, signed commits and the admin bypass"
+  }
+}
+
+run "moved_knobs_overridable" {
+  command = plan
+
+  variables {
+    policy = {
+      has_issues                 = false
+      vulnerability_alerts       = false
+      require_code_owner_reviews = true
+      require_signed_commits     = false
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository.this.has_issues == false &&
+      length(github_repository_vulnerability_alerts.this) == 0 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].require_code_owner_review == true &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == false
+    )
+    error_message = "the moved knobs must be overridable through policy"
+  }
+}
+
+# Every profile must define the same keys: the allowed policy keys are read
+# from the standard profile only.
+run "profiles_share_one_key_set" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for p in local.profiles : toset(keys(p)) == toset(local.policy_keys)])
+    error_message = "every profile in local.profiles must have the same keys"
+  }
+}
+
+# ADR-0049: an unknown policy key fails the plan instead of being dropped.
+run "unknown_policy_key_rejected" {
+  command = plan
+
+  variables {
+    policy = { allow_auto_marge = true }
+  }
+
+  expect_failures = [var.policy]
+}
+
+run "wrong_policy_value_type_rejected" {
+  command = plan
+
+  variables {
+    policy = { has_wiki = "sometimes" }
+  }
+
+  expect_failures = [var.policy]
+}
+
+run "review_count_out_of_range_rejected" {
+  command = plan
+
+  variables {
+    policy = { required_approving_review_count = 7 }
+  }
+
+  expect_failures = [var.policy]
+}

@@ -52,12 +52,6 @@ variable "topics" {
   default     = []
 }
 
-variable "has_issues" {
-  description = "Enable GitHub Issues for the repository."
-  type        = bool
-  default     = true
-}
-
 variable "enable_pages" {
   description = "Enable GitHub Pages, built from a GitHub Actions workflow (not the legacy branch-based build)."
   type        = bool
@@ -76,74 +70,81 @@ variable "license_template" {
   default     = null
 }
 
-variable "vulnerability_alerts" {
-  description = "Enable Dependabot vulnerability alerts."
-  type        = bool
-  default     = true
-}
-
 variable "default_branch" {
   description = "Name of the default branch, used as the ruleset's name (the ruleset targets ~DEFAULT_BRANCH)."
   type        = string
   default     = "main"
 }
 
-variable "require_code_owner_reviews" {
-  description = "Require review from a code owner before a PR can be merged."
-  type        = bool
-  default     = false
-}
-
-variable "enforce_admins" {
-  description = "Enforce branch protection rules on repository administrators."
-  type        = bool
-  default     = false
-}
-
-variable "require_signed_commits" {
-  description = "Require commits pushed to the default branch to be signed."
-  type        = bool
-  default     = true
-}
-
 variable "policy" {
   description = <<-EOT
-    Per-repository overrides of the profile's policy defaults (ADR-0034). Set
-    only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The eleven knobs
-    and their profile values are the ADR-0029 table:
+    Per-repository overrides of the profile's policy defaults (ADR-0034,
+    ADR-0049). An object; set only what differs from the profile. An omitted
+    or null attribute uses the profile value. The allowed keys are the keys of
+    local.profiles in main.tf, the only place they and their per-profile
+    values are written; an unknown key (a typo such as `allow_auto_marge`)
+    fails the plan with the allowed list. Each value must convert to the type
+    of the profile's value (bool, number or list of strings).
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
                                                    importing a repo with content)
+      has_issues                      bool         enable GitHub Issues
       has_wiki                        bool         enable the wiki
       has_projects                    bool         enable GitHub Projects
+      vulnerability_alerts            bool         enable Dependabot vulnerability alerts
       allow_squash_merge              bool         allow squash merges
       allow_merge_commit              bool         allow merge commits
       allow_rebase_merge              bool         allow rebase merges
       allow_auto_merge                bool         allow `gh pr merge --auto`
       delete_branch_on_merge          bool         delete head branches after merge
-      enable_branch_protection        bool         protect the default branch
-      required_approving_review_count number       approving reviews required
+      enable_branch_protection        bool         create the default-branch ruleset
+      required_approving_review_count number       approving reviews required (0-6)
+      require_code_owner_reviews      bool         require a code owner's review
+      require_signed_commits          bool         require signed commits
+      enforce_admins                  bool         no org-admin bypass of the ruleset
       required_status_checks          list(string) status check contexts required
-    Profile values: see local.profiles in main.tf.
+    The last six only matter when enable_branch_protection is true.
   EOT
-  type = object({
-    auto_init                       = optional(bool)
-    has_wiki                        = optional(bool)
-    has_projects                    = optional(bool)
-    allow_squash_merge              = optional(bool)
-    allow_merge_commit              = optional(bool)
-    allow_rebase_merge              = optional(bool)
-    allow_auto_merge                = optional(bool)
-    delete_branch_on_merge          = optional(bool)
-    enable_branch_protection        = optional(bool)
-    required_approving_review_count = optional(number)
-    required_status_checks          = optional(list(string))
-  })
-  default = {}
+  # Not an object type on purpose: Terraform silently drops attributes that an
+  # object type does not list, so a typo would reach the module as "unset" and
+  # the profile would win (ADR-0036, ADR-0049). `any` keeps the caller's keys
+  # visible to the validations below, which read the allowed keys and their
+  # kinds from locals in main.tf (Terraform >= 1.9).
+  type     = any
+  default  = {}
+  nullable = false
 
   validation {
-    condition     = var.policy.required_approving_review_count == null ? true : var.policy.required_approving_review_count >= 0 && var.policy.required_approving_review_count <= 6 && var.policy.required_approving_review_count == floor(var.policy.required_approving_review_count)
+    condition     = can(keys(var.policy))
+    error_message = "policy must be an object."
+  }
+
+  validation {
+    condition     = !can(keys(var.policy)) ? true : length(setsubtract(keys(var.policy), local.policy_keys)) == 0
+    error_message = "policy has an unknown key (${try(join(", ", setsubtract(keys(var.policy), local.policy_keys)), "?")}). Allowed: ${join(", ", local.policy_keys)}."
+  }
+
+  validation {
+    condition = !can(keys(var.policy)) ? true : alltrue([
+      for k, v in var.policy : !contains(local.policy_keys, k) || v == null || try(
+        local.policy_key_kinds[k] == "bool" ? can(tobool(v)) :
+        local.policy_key_kinds[k] == "number" ? can(tonumber(v)) :
+        can([for s in tolist(v) : tostring(s)]),
+        false,
+      )
+    ])
+    error_message = "policy types: ${join(", ", [for k in local.policy_keys : "${k} must be ${local.policy_key_kinds[k] == "list" ? "a list of strings" : "a ${local.policy_key_kinds[k]}"}"])}."
+  }
+
+  validation {
+    condition = try(
+      var.policy.required_approving_review_count == null ? true :
+      tonumber(var.policy.required_approving_review_count) >= 0 &&
+      tonumber(var.policy.required_approving_review_count) <= 6 &&
+      tonumber(var.policy.required_approving_review_count) == floor(tonumber(var.policy.required_approving_review_count)),
+      # Absent key, or a non-number (reported by the type validation above).
+      !can(var.policy.required_approving_review_count) || !can(tonumber(var.policy.required_approving_review_count)),
+    )
     error_message = "policy.required_approving_review_count must be an integer from 0 to 6."
   }
 }

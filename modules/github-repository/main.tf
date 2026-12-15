@@ -1,13 +1,18 @@
 locals {
   # Policy defaults per repository shape (ADR-0029). Every key is overridable
   # through var.policy (ADR-0034); a null or omitted attribute means "use the
-  # profile". To add a knob: add the key to each profile below and one
-  # optional(...) attribute to var.policy.
+  # profile". The keys and value kinds here are the only list of policy keys:
+  # var.policy's validations derive from them (ADR-0049). To add a knob: add
+  # the key to each profile below, use local.effective.<key> where it applies,
+  # and add a line to var.policy's description. Every profile must have the
+  # same keys with values of the same kind (bool, number or list of strings).
   profiles = {
     standard = {
       auto_init                       = true
+      has_issues                      = true
       has_wiki                        = false
       has_projects                    = false
+      vulnerability_alerts            = true
       allow_squash_merge              = true
       allow_merge_commit              = false
       allow_rebase_merge              = false
@@ -15,12 +20,17 @@ locals {
       delete_branch_on_merge          = true
       enable_branch_protection        = true
       required_approving_review_count = 1
+      require_code_owner_reviews      = false
+      require_signed_commits          = true
+      enforce_admins                  = false
       required_status_checks          = []
     }
     adopted_legacy = {
       auto_init                       = false
+      has_issues                      = true
       has_wiki                        = true
       has_projects                    = true
+      vulnerability_alerts            = true
       allow_squash_merge              = true
       allow_merge_commit              = true
       allow_rebase_merge              = true
@@ -28,14 +38,19 @@ locals {
       delete_branch_on_merge          = false
       enable_branch_protection        = false
       required_approving_review_count = 1
+      require_code_owner_reviews      = false
+      require_signed_commits          = true
+      enforce_admins                  = false
       required_status_checks          = []
     }
     # required_status_checks must equal workflow job names; checked offline by
     # .github/scripts/check-required-checks.py (ADR-0039).
     terraform_iac = {
       auto_init                       = false
+      has_issues                      = true
       has_wiki                        = false
       has_projects                    = false
+      vulnerability_alerts            = true
       allow_squash_merge              = true
       allow_merge_commit              = false
       allow_rebase_merge              = false
@@ -43,13 +58,28 @@ locals {
       delete_branch_on_merge          = true
       enable_branch_protection        = true
       required_approving_review_count = 0
+      require_code_owner_reviews      = false
+      require_signed_commits          = true
+      enforce_admins                  = false
       required_status_checks          = ["Plan", "Lint PR title"]
     }
   }
 
+  # Derived from the standard profile; read by var.policy's validations.
+  # Kind: a list value means list of strings, a bool means bool, else number.
+  policy_keys = sort(keys(local.profiles.standard))
+  policy_key_kinds = {
+    for k, v in local.profiles.standard :
+    k => can(tolist(v)) ? "list" : can(tobool(v)) ? "bool" : "number"
+  }
+
+  # Overrides are converted to the profile value's kind, as the old object
+  # type did, so "true" or "1" behave exactly as before.
   effective = merge(
     local.profiles[var.profile],
-    { for k, v in var.policy : k => v if v != null },
+    { for k, v in var.policy : k => tobool(v) if v != null && lookup(local.policy_key_kinds, k, "") == "bool" },
+    { for k, v in var.policy : k => tonumber(v) if v != null && lookup(local.policy_key_kinds, k, "") == "number" },
+    { for k, v in var.policy : k => [for s in tolist(v) : tostring(s)] if v != null && lookup(local.policy_key_kinds, k, "") == "list" },
   )
 }
 
@@ -60,7 +90,7 @@ resource "github_repository" "this" {
   homepage_url = var.homepage_url
   topics       = var.topics
 
-  has_issues   = var.has_issues
+  has_issues   = local.effective.has_issues
   has_wiki     = local.effective.has_wiki
   has_projects = local.effective.has_projects
 
@@ -109,7 +139,7 @@ resource "github_repository" "this" {
 }
 
 resource "github_repository_vulnerability_alerts" "this" {
-  count = var.vulnerability_alerts ? 1 : 0
+  count = local.effective.vulnerability_alerts ? 1 : 0
 
   repository = github_repository.this.name
   enabled    = true
@@ -125,7 +155,7 @@ resource "github_repository_pages" "this" {
 # Default-branch protection as a repository ruleset (ADR-0045), replacing
 # classic branch protection. Each profile knob maps one-to-one: review count
 # -> pull_request, status checks -> required_status_checks (strict), enable
-# flag -> count. enforce_admins = false keeps the classic behaviour of letting
+# flag -> count. policy.enforce_admins = false keeps the classic behaviour of letting
 # organization admins bypass.
 resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
@@ -143,7 +173,7 @@ resource "github_repository_ruleset" "default" {
   }
 
   dynamic "bypass_actors" {
-    for_each = var.enforce_admins ? [] : [1]
+    for_each = local.effective.enforce_admins ? [] : [1]
 
     content {
       actor_id    = 1 # organization admin role
@@ -156,11 +186,11 @@ resource "github_repository_ruleset" "default" {
     deletion         = true
     non_fast_forward = true
 
-    required_signatures = var.require_signed_commits
+    required_signatures = local.effective.require_signed_commits
 
     pull_request {
       required_approving_review_count = local.effective.required_approving_review_count
-      require_code_owner_review       = var.require_code_owner_reviews
+      require_code_owner_review       = local.effective.require_code_owner_reviews
     }
 
     dynamic "required_status_checks" {

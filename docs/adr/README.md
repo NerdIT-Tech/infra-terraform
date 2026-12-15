@@ -44,7 +44,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
 | [0033](0033-tf-iams-owns-role-naming-and-extra-policies.md) | tf-iams attaches extra policies and owns the role-name convention | Accepted — extends 0027, 0028, 0032 |
-| [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
+| [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape); amended by 0049 |
 | [0036](0036-tf-iams-typed-inputs.md) | tf-iams takes one `config` object with module-owned defaults | Accepted — extends 0031, 0032, 0033; validation mechanism amended by 0041 |
 | [0037](0037-single-terraform-changed-predicate.md) | "Terraform-changing PR" is defined once and checked against the apply paths | Accepted — extends 0015, 0024 |
 | [0039](0039-terraform-workflow-session-setup.md) | Workflow session setup stays per job; required check names are tested against job names | Accepted — extends 0010, 0029 |
@@ -57,3 +57,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0046](0046-archive-on-destroy-and-plan-destroy-gate.md) | Archive repositories on destroy and gate repository deletes in the plan | Accepted — amends 0023 |
 | [0047](0047-separate-concurrency-groups-for-plan-apply-drift.md) | Plan, apply and drift run in separate concurrency groups | Accepted — amends 0010, 0039 |
 | [0048](0048-keep-admin-bypass-on-infra-terraform-main.md) | Keep the organization-admin bypass on infra-terraform's `main` | Accepted — extends 0045, 0023 |
+| [0049](0049-repo-policy-keys-validated-against-profiles.md) | Repository `policy` keys are validated against the profile keys | Accepted — amends 0034; extends 0029, 0041 |
