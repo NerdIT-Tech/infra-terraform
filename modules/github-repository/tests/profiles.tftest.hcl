@@ -284,7 +284,7 @@ run "ci_config_must_not_set_repo_name" {
   expect_failures = [var.ci]
 }
 
-# Ruleset details (ADR-0044): protects the default branch, active, blocks
+# Ruleset details (ADR-0045): protects the default branch, active, blocks
 # deletion and force-push, lets org admins bypass unless enforce_admins.
 run "ruleset_protects_default_branch" {
   command = plan
@@ -314,7 +314,7 @@ run "enforce_admins_removes_bypass" {
   }
 }
 
-# Environments and variables (ADR-0044) default to none.
+# Environments and variables (ADR-0045) default to none.
 run "environments_and_variables_default_to_none" {
   command = plan
 
