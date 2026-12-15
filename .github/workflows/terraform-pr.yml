@@ -7,8 +7,8 @@ on:
   # unreported and forcing a manual bypass. Running on every PR (with the
   # plan/validate jobs short-circuiting to a cheap no-op when no terraform
   # files changed, via the paths-filter step below) means "Plan" always
-  # reports. This is a strict superset of terraform-apply.yml's own filter,
-  # preserving ADR-0015's guarantee (any apply-able PR was always planned).
+  # reports. The predicate lives in .github/terraform-changed-filter.yml and
+  # is checked to cover terraform-apply.yml's paths (ADR-0015, ADR-0037).
   pull_request:
 
 # Shared with terraform-apply.yml. State locking is now handled natively by
@@ -34,11 +34,8 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
-          filters: |
-            terraform:
-              - "**.tf"
-              - ".terraform.lock.hcl"
-              - ".tflint.hcl"
+          # Single definition of "terraform-changing" (ADR-0037).
+          filters: .github/terraform-changed-filter.yml
 
       # Composite actions below are pinned to NerdIT-Tech/.github's floating
       # major-version tags (its own convention -- see its
@@ -83,13 +80,10 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
-          filters: |
-            terraform:
-              - "**.tf"
-              - ".terraform.lock.hcl"
-              - ".tflint.hcl"
+          # Single definition of "terraform-changing" (ADR-0037).
+          filters: .github/terraform-changed-filter.yml
 
-      # Read-only role (bootstrap/main.tf's `plan` role): can read state and
+      # Read-only role (state-backend.tf's `infra-terraform-plan` role): can read state and
       # take/release the lock, but has no S3 write permission at all -- a PR
       # plan can't corrupt state no matter what it plans (ADR-0010).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1

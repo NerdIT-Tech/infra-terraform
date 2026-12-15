@@ -1,6 +1,6 @@
 # ADR-0020: Modularize per-repo CI IAM role generation into `modules/aws/tf-iams`
 
-**Status:** Accepted — amends 0019
+**Status:** Accepted — amends 0019; refined by [0031](0031-ci-role-config-is-a-local.md)
 **Date:** 2026-08-03
 
 ## Context
