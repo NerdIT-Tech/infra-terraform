@@ -128,16 +128,16 @@ run "plan_lock_object_is_granted_to_both_roles_per_state_key" {
   }
 
   assert {
-    condition     = toset(jsondecode(aws_iam_role_policy.state_access["plan"].policy).Statement[3].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
+    condition     = toset([for s in jsondecode(aws_iam_role_policy.state_access["plan"].policy).Statement : s if s.Sid == "PlanLockFile"][0].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
     error_message = "Plan role must reach each state key's .planlock object (ADR-0035)."
   }
   assert {
-    condition     = toset(jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement[3].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
+    condition     = toset([for s in jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement : s if s.Sid == "PlanLockFile"][0].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
     error_message = "Apply role must reach each state key's .planlock object to release it (ADR-0035)."
   }
 }
 
-run "plan_lock_existence_check_lists_only_own_prefixes_and_tolerates_bare_reads" {
+run "plan_lock_existence_check_is_if_exists_on_exactly_the_state_and_planlock_prefixes" {
   command = plan
 
   variables {
@@ -148,7 +148,7 @@ run "plan_lock_existence_check_lists_only_own_prefixes_and_tolerates_bare_reads"
   assert {
     condition = alltrue([
       for r in ["plan", "apply"] :
-      jsondecode(aws_iam_role_policy.state_access[r].policy).Statement[4].Condition.StringEqualsIfExists["s3:prefix"] == ["a/terraform.tfstate", "a/terraform.tfstate.planlock"]
+      [for s in jsondecode(aws_iam_role_policy.state_access[r].policy).Statement : s if s.Sid == "PlanLockExistenceCheck"][0].Condition.StringEqualsIfExists["s3:prefix"] == ["a/terraform.tfstate", "a/terraform.tfstate.planlock"]
     ])
     error_message = "ListBucket for the plan-lock existence check must be IfExists on exactly the state and planlock keys (ADR-0035)."
   }

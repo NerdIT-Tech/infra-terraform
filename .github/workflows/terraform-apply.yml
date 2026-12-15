@@ -7,7 +7,9 @@ on:
       - "**.tf"
       - ".terraform.lock.hcl"
       # terraform-pr.yml treats this as a Terraform change, so such a PR takes
-      # the plan lock; an apply run is what releases it (ADR-0035).
+      # the plan lock; an apply run is what releases it (ADR-0035). Keep these
+      # paths in sync with the filters in terraform-pr.yml and the grep in
+      # terraform-plan-command.yml.
       - ".tflint.hcl"
       - ".github/workflows/terraform-apply.yml"
   workflow_dispatch: {}

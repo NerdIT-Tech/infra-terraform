@@ -1,6 +1,6 @@
 # ADR-0035: One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock
 
-**Status:** Accepted — amends 0024; extends 0004
+**Status:** Accepted — amends 0024, 0005; extends 0004
 **Date:** 2026-12-15
 
 ## Context
@@ -54,13 +54,33 @@ so two PRs racing for it can't both win. The logic is the
   (`StringEqualsIfExists` on `s3:prefix`). Without `ListBucket`, S3 answers a
   read of a missing key with 403 `AccessDenied` instead of 404, so "no lock"
   would be indistinguishable from "no access". The action treats
-  `AccessDenied` as an error, never as free. `issue_comment` runs present the
-  `ref:refs/heads/main` subject, which `plan_refs` already trusts.
+  `AccessDenied` as an error, never as free. `IfExists` is needed because a
+  bare `GetObject` carries no `s3:prefix`, but it also lets a `ListBucket`
+  call with no prefix through, so both roles can list the **key names** in the
+  shared state bucket (other repos' included). They still can't read those
+  objects: `GetObject` stays limited to this repo's own state, `.tflock` and
+  `.planlock` keys. We accept that exposure; key names are not secret and the
+  roles are already trusted with the shared bucket. `issue_comment` runs
+  present the `ref:refs/heads/main` subject, which `plan_refs` already trusts.
+- **Command replies:** `/plan` answers on the PR when it refuses or can't
+  proceed (PR closed, fork PR, no Terraform files, lock held, lock not taken,
+  no `Terraform PR` run, run still going, plan already current). Several
+  reasons are reported together. `/unlock` confirms. Commenters without write
+  access get no reply.
+- **Waiting:** if the PR's run is still going, `/plan` waits up to 15 minutes
+  (job limit 20) for it to finish, then re-runs it, because that run may have
+  already failed the lock check. The plan artifact upload uses
+  `overwrite: true` so a re-run attempt replaces the previous one.
+- **Lock check failures:** `Plan` distinguishes a free lock ("No plan yet") from
+  a held one and from a failed check (AWS error, empty status), which reports
+  "Could not check the plan lock" and fails.
+- **Sticky comment:** the explanation is posted under ADR-0005's sticky header,
+  and the real plan replaces it later. See the amendment note in ADR-0005.
 - **Terraform files:** the filter is `**.tf`, `.terraform.lock.hcl` and
   `.tflint.hcl`. All three also trigger `terraform-apply.yml`, because an apply
   run is what releases a merged PR's lock.
 
-## Rollout
+### Rollout
 
 This change can't plan itself. Its `.tf` edits make `Plan` require a lock that
 needs the new IAM grant (hand-applied, ADR-0028), an unreleased action tag, and
@@ -122,5 +142,20 @@ a `/plan` command that only exists on `main` once merged. Ship it in order:
   the sticky-comment cleanup. That's deliberate: a silent failure would leave a
   stuck lock.
 - Comments from commenters without write access are ignored without a reply.
+- A merged PR's apply can be cancelled while pending: the `terraform-state`
+  concurrency group keeps one pending run and cancels older ones, and the
+  release step runs only after a successful apply. The lock then stays held by
+  the merged PR. Use `/unlock`. A later successful apply from `main` for a
+  different PR does not release it.
+- The `terraform-plan-lock` action must make release safe against a concurrent
+  acquire: delete only if the object still names the releasing holder
+  (conditional on its ETag). `release-on-close` and `/plan` are not serialized
+  with each other, so this protection lives in the action. Verify it before
+  the rollout in step 1.
+- A forced release from `workflow_dispatch` has no `pr-number`; the action must
+  accept `force: true` without one. Verify it before the rollout in step 1.
+- The Terraform-file filter exists in four places (two `paths-filter` steps and
+  the `/plan` precheck grep in the workflows, plus `paths:` in
+  `terraform-apply.yml`). Each carries a sync note; change them together.
 - The `terraform-state` concurrency group stays. Blocked PRs now fail fast,
   so the group no longer hides a stale run behind a queue.

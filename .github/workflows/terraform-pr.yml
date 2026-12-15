@@ -34,6 +34,9 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
+          # Keep in sync with the other Terraform-file filters: the second
+          # filter in this file, the grep in terraform-plan-command.yml and
+          # the `paths:` in terraform-apply.yml (ADR-0035).
           filters: |
             terraform:
               - "**.tf"
@@ -83,6 +86,9 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
+          # Keep in sync with the other Terraform-file filters: the second
+          # filter in this file, the grep in terraform-plan-command.yml and
+          # the `paths:` in terraform-apply.yml (ADR-0035).
           filters: |
             terraform:
               - "**.tf"
@@ -124,11 +130,19 @@ jobs:
           HOLDER: ${{ steps.lock.outputs.holder }}
           HOLDER_ACTOR: ${{ steps.lock.outputs.holder-actor }}
         run: |
-          if [ "${LOCK_STATUS}" = "other" ]; then
-            msg="**No plan: locked by #${HOLDER}** (@${HOLDER_ACTOR}). Only one Terraform-changing PR plans at a time. Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
-          else
-            msg="**No plan yet.** Comment \`/plan\` to take the plan lock and plan this PR."
-          fi
+          case "${LOCK_STATUS}" in
+            other)
+              msg="**No plan: locked by #${HOLDER}** (@${HOLDER_ACTOR}). Only one Terraform-changing PR plans at a time. Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
+              ;;
+            free)
+              msg="**No plan yet.** Comment \`/plan\` to take the plan lock and plan this PR."
+              ;;
+            *)
+              # An empty or unknown status means the check itself failed (for
+              # example an AWS error), which is not the same as "no lock".
+              msg="**Could not check the plan lock** (status: ${LOCK_STATUS:-none}). Re-run this job; if it persists, check the plan role's access to the state bucket."
+              ;;
+          esac
           echo "message=${msg}" >> "${GITHUB_OUTPUT}"
           echo "::error::No plan lock for this PR (${LOCK_STATUS}); see the PR comment."
 

@@ -78,12 +78,15 @@ jobs:
           info="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --json state,isCrossRepository,headRefOid --jq '[.state,.isCrossRepository,.headRefOid]|@tsv')"
           read -r state cross sha <<<"${info}"
+          # Keep this pattern in sync with the `tf-changed` filters in
+          # terraform-pr.yml and the `paths:` in terraform-apply.yml (ADR-0035).
           tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename' \
             | grep -cE '\.tf$|^\.terraform\.lock\.hcl$|^\.tflint\.hcl$' || true)"
-          reason=""
-          [ "${state}" = "OPEN" ] || reason="this PR is not open"
-          [ "${cross}" = "false" ] || reason="fork PRs cannot plan (no OIDC access)"
-          [ "${tf}" -gt 0 ] || reason="this PR changes no Terraform files, so it needs no plan lock"
+          reasons=()
+          [ "${state}" = "OPEN" ] || reasons+=("this PR is not open")
+          [ "${cross}" = "false" ] || reasons+=("fork PRs cannot plan (no OIDC access)")
+          [ "${tf}" -gt 0 ] || reasons+=("this PR changes no Terraform files, so it needs no plan lock")
+          reason="$(IFS=';'; echo "${reasons[*]}" | sed 's/;/; /g')"
           if [ -n "${reason}" ]; then
             echo "ok=false" >> "${GITHUB_OUTPUT}"
             gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" --body "\`/plan\` ignored: ${reason}."
@@ -110,57 +113,80 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Plan, or say who holds the lock
-        if: steps.acquire.outcome == 'success'
+      - name: Say who holds the lock
+        if: steps.acquire.outcome == 'success' && steps.acquire.outputs.status == 'other'
         env:
-          STATUS: ${{ steps.acquire.outputs.status }}
           HOLDER: ${{ steps.acquire.outputs.holder }}
           HOLDER_ACTOR: ${{ steps.acquire.outputs.holder-actor }}
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "\`/plan\` refused: locked by #${HOLDER} (@${HOLDER_ACTOR}). Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
+
+      - name: Fail when the lock was not taken
+        if: steps.acquire.outcome == 'success' && !contains(fromJSON('["acquired","self","other"]'), steps.acquire.outputs.status)
+        env:
+          STATUS: ${{ steps.acquire.outputs.status }}
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "\`/plan\` could not take the plan lock (status: ${STATUS:-unknown}). Try again."
+          exit 1
+
+      # Everything below runs only for a PR that now holds the lock.
+      - name: Find the PR's plan run
+        id: find
+        if: contains(fromJSON('["acquired","self"]'), steps.acquire.outputs.status)
+        env:
           SHA: ${{ steps.pr.outputs.sha }}
         run: |
-          if [ "${STATUS}" = "other" ]; then
-            gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-              --body "\`/plan\` refused: the plan lock is held by #${HOLDER} (@${HOLDER_ACTOR}). Wait for it to apply, or \`/unlock\` if it is abandoned."
-            exit 0
-          fi
-          if [ "${STATUS}" != "acquired" ] && [ "${STATUS}" != "self" ]; then
-            gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-              --body "\`/plan\` could not take the plan lock (status: ${STATUS:-unknown}). Try again."
-            exit 1
-          fi
-          run="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow terraform-pr.yml \
-            --commit "${SHA}" --event pull_request --limit 1 --json databaseId,status,conclusion \
-            --jq '(.[0] // empty) | "\(.databaseId) \(.status) \(.conclusion)"')"
-          read -r run_id run_status run_conclusion <<<"${run}"
+          run_id="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow terraform-pr.yml \
+            --commit "${SHA}" --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
           if [ -z "${run_id}" ]; then
             gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
               --body "Plan lock taken, but no \`Terraform PR\` run exists for ${SHA}. Push a commit to start one."
             exit 0
           fi
-          # Authors typically push and comment straight away. If the run is
-          # still going it may already have failed the lock check, so wait for
-          # it to finish, then re-run. (`gh run watch` exits non-zero when the
-          # run fails, which is the expected outcome here.)
-          if [ "${run_status}" != "completed" ]; then
-            timeout 900 gh run watch "${run_id}" --repo "${GITHUB_REPOSITORY}" >/dev/null || true
-            read -r run_status run_conclusion < <(gh run view "${run_id}" --repo "${GITHUB_REPOSITORY}" \
-              --json status,conclusion --jq '"\(.status) \(.conclusion)"')
-            if [ "${run_status}" != "completed" ]; then
-              gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-                --body "Plan lock taken, but the \`Terraform PR\` run is still in progress. Re-run it when it finishes."
-              exit 0
-            fi
+          echo "run-id=${run_id}" >> "${GITHUB_OUTPUT}"
+
+      # Authors typically push and comment straight away. If the run is still
+      # going it may already have failed the lock check, so wait for it to
+      # finish, then re-run. (`gh run watch` exits non-zero when the run
+      # fails, which is the expected outcome here.)
+      - name: Wait for the run to finish
+        id: wait
+        if: steps.find.outputs.run-id != ''
+        env:
+          RUN_ID: ${{ steps.find.outputs.run-id }}
+        run: |
+          status="$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json status --jq .status)"
+          if [ "${status}" != "completed" ]; then
+            timeout 900 gh run watch "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" >/dev/null || true
           fi
-          # Already planned under this lock: nothing to redo. A new commit
-          # re-plans automatically.
-          if [ "${STATUS}" = "self" ] && [ "${run_conclusion}" = "success" ]; then
-            gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-              --body "This PR already holds the plan lock and its plan is up to date. Push a commit to re-plan."
-            exit 0
-          fi
-          # Re-run the PR's own `Plan` workflow run: the plan then executes
-          # under the pull_request trust, and now finds the lock held by this PR.
-          gh run rerun "${run_id}" --repo "${GITHUB_REPOSITORY}"
+          {
+            echo "status=$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json status --jq .status)"
+            echo "conclusion=$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json conclusion --jq .conclusion)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Say the run is still in progress
+        if: steps.wait.outputs.status != '' && steps.wait.outputs.status != 'completed'
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "Plan lock taken, but the \`Terraform PR\` run is still in progress. Re-run it when it finishes."
+
+      # Already planned under this lock: nothing to redo. A new commit
+      # re-plans automatically.
+      - name: Say the plan is already up to date
+        if: steps.wait.outputs.status == 'completed' && steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success'
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "This PR already holds the plan lock and its plan is up to date. Push a commit to re-plan."
+
+      # Re-run the PR's own `Plan` workflow run: the plan then executes under
+      # the pull_request trust, and now finds the lock held by this PR.
+      - name: Re-run the plan
+        if: steps.wait.outputs.status == 'completed' && !(steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success')
+        env:
+          RUN_ID: ${{ steps.find.outputs.run-id }}
+        run: gh run rerun "${RUN_ID}" --repo "${GITHUB_REPOSITORY}"
 
       - name: Force-release the plan lock
         id: unlock
@@ -173,7 +199,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
 
       - name: Confirm unlock
-        if: steps.unlock.outcome == 'success'
+        if: steps.unlock.outcome == 'success' && steps.cmd.outputs.name == 'unlock'
         run: |
           gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --body "Plan lock released by @${ACTOR}. Blocked PRs: update the branch and comment \`/plan\`."

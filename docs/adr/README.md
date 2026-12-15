@@ -15,8 +15,8 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0001](0001-github-app-auth.md) | Authenticate to GitHub as a GitHub App, not a PAT | Accepted |
 | [0002](0002-local-state-via-actions-cache.md) | Persist Terraform state via the Actions cache, not a remote backend | Superseded by 0010 |
 | [0003](0003-plan-gated-apply-pipeline.md) | Gate every apply behind a reviewer-approved, frozen plan artifact | Accepted |
-| [0004](0004-reuse-pr-plan-on-merge.md) | Reuse the PR's reviewed plan on merge instead of re-planning | Accepted — amends 0003 |
-| [0005](0005-sticky-pr-plan-comment.md) | Sticky, self-deleting PR plan comment | Accepted |
+| [0004](0004-reuse-pr-plan-on-merge.md) | Reuse the PR's reviewed plan on merge instead of re-planning | Accepted — amends 0003; extended by 0035 |
+| [0005](0005-sticky-pr-plan-comment.md) | Sticky, self-deleting PR plan comment | Accepted — amended by 0035 |
 | [0006](0006-conventional-commit-title-only.md) | Lint PR titles against Conventional Commits, not every commit | Accepted |
 | [0007](0007-dependabot-scope.md) | Dependabot scoped to terraform, github-actions, devcontainers | Accepted |
 | [0008](0008-squash-merge-only.md) | This repo merges PRs via squash-merge only | Accepted |
@@ -44,4 +44,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
 | [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
-| [0035](0035-plan-lock-with-opt-in-plan-command.md) | One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock | Accepted — amends 0024; extends 0004 |
+| [0035](0035-plan-lock-with-opt-in-plan-command.md) | One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock | Accepted — amends 0024, 0005; extends 0004 |

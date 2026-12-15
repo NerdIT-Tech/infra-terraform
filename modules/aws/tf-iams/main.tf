@@ -135,10 +135,12 @@ data "aws_iam_policy_document" "state_access" {
   }
   # Without s3:ListBucket, S3 answers a read of a *missing* key with 403
   # AccessDenied instead of 404 NoSuchKey, so the plan-lock action couldn't
-  # tell "no lock" from "no access". StateBucketList's StringEquals on
-  # s3:prefix can't match that request (a bare GetObject carries no prefix),
-  # hence IfExists: it passes when the key is absent and still limits real
-  # list calls to this repo's own prefixes (ADR-0035).
+  # tell "no lock" from "no access". A bare GetObject carries no s3:prefix,
+  # so StateBucketList's StringEquals can't match it; hence IfExists.
+  # Known widening (ADR-0035): IfExists also passes a ListBucket call with no
+  # prefix at all, so both roles can list the *key names* in the shared state
+  # bucket. It does not grant reads: GetObject stays limited to this repo's
+  # own state, .tflock and .planlock objects.
   statement {
     sid       = "PlanLockExistenceCheck"
     effect    = "Allow"

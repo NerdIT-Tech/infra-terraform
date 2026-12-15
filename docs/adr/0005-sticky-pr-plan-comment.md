@@ -1,6 +1,6 @@
 # ADR-0005: Sticky, self-deleting PR plan comment
 
-**Status:** Accepted
+**Status:** Accepted — amended by ADR-0035 (the sticky comment may also carry a lock explanation instead of a plan, and a failed lock release can skip its cleanup)
 **Date:** 2026-07-19
 
 ## Context

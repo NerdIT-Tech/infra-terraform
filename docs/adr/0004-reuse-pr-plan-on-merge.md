@@ -1,6 +1,6 @@
 # ADR-0004: Reuse the PR's reviewed plan on merge instead of re-planning after merge
 
-**Status:** Accepted — amends ADR-0003
+**Status:** Accepted — amends ADR-0003; extended by ADR-0035
 **Date:** 2026-07-19
 
 ## Context
