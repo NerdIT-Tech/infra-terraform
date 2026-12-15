@@ -1,6 +1,6 @@
 # ADR-0022: Manage GitHub App installation repository access, not App creation
 
-**Status:** Accepted
+**Status:** Superseded by ADR-0043
 **Date:** 2026-08-16
 
 ## Context
