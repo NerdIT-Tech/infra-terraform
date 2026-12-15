@@ -30,7 +30,7 @@ teams/permissions/etc. as they're added later.
 - `github-app-installations.tf` — one `module` block per GitHub App
   installation whose repository access this org manages.
 - `ci-roles.tf` — one `modules/aws/tf-iams` call per entry in
-  `var.ci_repositories`, generating an AWS plan/apply IAM role pair for
+  `local.ci_repositories`, generating an AWS plan/apply IAM role pair for
   every Terraform-consuming repo *other than* `infra-terraform` itself (see
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
   [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md), and
@@ -88,9 +88,8 @@ already-installed App has access to.
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Add the repo to `local.ci_capable_repos` in `ci-roles.tf`
-(`<key> = module.<repo>.name`), then an entry to `var.ci_repositories` in
-`variables.tf` (or `terraform.tfvars`), keyed the same, with its `state_keys` and,
+this. Add an entry to `local.ci_repositories` in `ci-roles.tf` with
+`repo_name = module.<repo>.name`, its `state_keys` and,
 optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a
