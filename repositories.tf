@@ -2,6 +2,10 @@
 # repository, copy this block, change the module name/`name`, and adjust
 # the other arguments as needed.
 #
+# Each block names a `profile` (ADR-0029) -- "standard" when omitted -- and
+# states only what differs from it. Profiles live in
+# modules/github-repository/main.tf.
+#
 # Tag repos that are infrastructure/tooling (not an app or library) with
 # `topics = ["infrastructure", ...]` -- see ADR-0014. This replaces naming
 # convention (an `infra-` prefix) as the way to identify them.
@@ -19,13 +23,12 @@ module "infra_terraform" {
 
   name        = "infra-terraform"
   description = "Terraform for NerdIT-Tech's GitHub-managed assets -- repositories, CI IAM roles, and GitHub App installation access."
+  profile     = "terraform_iac"
   visibility  = "public"
   topics      = ["infrastructure", "terraform"]
-  auto_init   = false # importing a repo that already has content -- see modules/github-repository/variables.tf
 
-  enable_branch_protection        = true
-  required_approving_review_count = 0 # solo-maintained today; raise this the day a second reviewer is added
-  required_status_checks          = ["Plan", "Lint PR title"]
+  # profile terraform_iac: 0 reviews because solo-maintained today; set
+  # required_approving_review_count when a second reviewer is added.
 }
 
 module "servicenow_sdk_for_go" {
@@ -38,9 +41,6 @@ module "servicenow_sdk_for_go" {
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "dot_github" {
@@ -52,9 +52,6 @@ module "dot_github" {
   topics      = ["github", "github-actions", "github-templates", "github-workflows"]
 
   license_template = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "tplink_omada_sdk_for_go" {
@@ -68,7 +65,6 @@ module "tplink_omada_sdk_for_go" {
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
 
-  enable_branch_protection        = true
   required_approving_review_count = 0
 
   # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
@@ -94,9 +90,6 @@ module "terraform_provider_omada" {
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "pkg_linux" {
@@ -104,19 +97,9 @@ module "pkg_linux" {
 
   name        = "pkg-linux"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
-  auto_init   = false
-
-  has_wiki     = true
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
-
-  enable_branch_protection = false
 }
 
 module "secret_lifecycle_orchestrator" {
@@ -124,19 +107,9 @@ module "secret_lifecycle_orchestrator" {
 
   name        = "secret-lifecycle-orchestrator"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["go", "golang", "secrets", "security", "automation"]
-  auto_init   = false
-
-  has_wiki     = true
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
-
-  enable_branch_protection = false
 }
 
 module "infra_runners" {
@@ -144,19 +117,9 @@ module "infra_runners" {
 
   name        = "infra-runners"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["infrastructure"]
-  auto_init   = false
-
-  has_wiki     = true
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
-
-  enable_branch_protection = false
 }
 
 module "devcontainer_features" {
@@ -166,9 +129,6 @@ module "devcontainer_features" {
   description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
   visibility  = "public"
   topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "software_factory" {
@@ -179,9 +139,6 @@ module "software_factory" {
   visibility  = "public"
   topics      = ["infrastructure", "software-factory"]
   auto_init   = false # History arrives by push, so no initial commit.
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "gitops" {
@@ -189,19 +146,14 @@ module "gitops" {
 
   name        = "gitops"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["infrastructure"]
-  auto_init   = false
 
-  has_wiki     = false
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
+  # Adopted legacy, but already trimmed down from the profile.
+  has_wiki               = false
   allow_rebase_merge     = false
   delete_branch_on_merge = true
-
-  enable_branch_protection = false
 }
 
 module "homeassistant_iac" {
@@ -209,21 +161,13 @@ module "homeassistant_iac" {
 
   name        = "homeassistant-iac"
   description = "IaC for Home Assistant deployment and related infrastructure."
+  profile     = "terraform_iac"
   visibility  = "public"
   topics      = ["infrastructure", "home-assistant", "terraform", "iac"]
-  auto_init   = false
 
-  has_wiki     = false
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = false
-  delete_branch_on_merge = true
-
-  enable_branch_protection        = true
-  required_approving_review_count = 0 # solo-maintained today
-  required_status_checks          = ["Plan", "Lint PR title"]
+  # profile terraform_iac (0 reviews: solo-maintained today), plus:
+  has_projects       = true
+  allow_merge_commit = true
 }
 
 module "ai_tools" {
@@ -233,9 +177,6 @@ module "ai_tools" {
   description = "Agents, skills, and other AI tooling shared across NerdIT-Tech repos."
   visibility  = "public"
   topics      = ["infrastructure", "ai", "agents", "skills"]
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "adr" {
@@ -245,7 +186,4 @@ module "adr" {
   description = "Architecture Decision Records (ADRs) at the org level."
   visibility  = "public"
   topics      = ["infrastructure", "adr", "documentation"]
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
