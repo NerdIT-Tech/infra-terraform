@@ -56,3 +56,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0045](0045-rulesets-replace-branch-protection-and-org-objects.md) | Declare every org object; rulesets replace classic branch protection | Accepted — extends 0023, 0029; amends 0001 |
 | [0046](0046-archive-on-destroy-and-plan-destroy-gate.md) | Archive repositories on destroy and gate repository deletes in the plan | Accepted — amends 0023 |
 | [0047](0047-separate-concurrency-groups-for-plan-apply-drift.md) | Plan, apply and drift run in separate concurrency groups | Accepted — amends 0010, 0039 |
+| [0048](0048-keep-admin-bypass-on-infra-terraform-main.md) | Keep the organization-admin bypass on infra-terraform's `main` | Accepted — extends 0045, 0023 |
