@@ -35,23 +35,23 @@ run "infra_terraform_own_pair_matches_legacy_policies" {
   }
 
   assert {
-    condition     = aws_iam_role.plan.name == "infra-terraform-plan" && aws_iam_role.apply.name == "infra-terraform-apply"
+    condition     = aws_iam_role.this["plan"].name == "infra-terraform-plan" && aws_iam_role.this["apply"].name == "infra-terraform-apply"
     error_message = "Role names must stay infra-terraform-plan / infra-terraform-apply."
   }
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.plan_trust.json) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_plan_trust.json"))
+    condition     = jsondecode(data.aws_iam_policy_document.trust["plan"].json) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_plan_trust.json"))
     error_message = "Plan trust policy differs from the legacy hand-rolled one."
   }
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.apply_trust.json) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_apply_trust.json"))
+    condition     = jsondecode(data.aws_iam_policy_document.trust["apply"].json) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_apply_trust.json"))
     error_message = "Apply trust policy differs from the legacy hand-rolled one."
   }
   assert {
-    condition     = jsondecode(aws_iam_role_policy.plan_state_access.policy) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_plan_state.json")) && aws_iam_role_policy.plan_state_access.name == "terraform-state-read"
+    condition     = jsondecode(aws_iam_role_policy.state_access["plan"].policy) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_plan_state.json")) && aws_iam_role_policy.state_access["plan"].name == "terraform-state-read"
     error_message = "Plan state-access policy differs from the legacy one."
   }
   assert {
-    condition     = jsondecode(aws_iam_role_policy.apply_state_access.policy) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_apply_state.json")) && aws_iam_role_policy.apply_state_access.name == "terraform-state-read-write"
+    condition     = jsondecode(aws_iam_role_policy.state_access["apply"].policy) == jsondecode(file("${path.module}/tests/fixtures/infra_terraform_apply_state.json")) && aws_iam_role_policy.state_access["apply"].name == "terraform-state-read-write"
     error_message = "Apply state-access policy differs from the legacy one."
   }
 }
@@ -66,7 +66,7 @@ run "plan_environment_adds_pattern_alongside_pull_request" {
   }
 
   assert {
-    condition = jsondecode(data.aws_iam_policy_document.plan_trust.json).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:sub"] == [
+    condition = jsondecode(data.aws_iam_policy_document.trust["plan"].json).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:sub"] == [
       "repo:NerdIT-Tech@*/demo@*:pull_request",
       "repo:NerdIT-Tech@*/demo@*:ref:refs/heads/main",
       "repo:NerdIT-Tech@*/demo@*:environment:staging",
@@ -84,11 +84,37 @@ run "apply_is_environment_only_by_default_and_state_is_scoped" {
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.apply_trust.json).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:sub"] == "repo:NerdIT-Tech@*/demo@*:environment:production"
+    condition     = jsondecode(data.aws_iam_policy_document.trust["apply"].json).Statement[0].Condition.StringLike["token.actions.githubusercontent.com:sub"] == "repo:NerdIT-Tech@*/demo@*:environment:production"
     error_message = "Apply trust must be environment-only unless apply_refs is set."
   }
   assert {
-    condition     = toset(jsondecode(aws_iam_role_policy.apply_state_access.policy).Statement[2].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.tflock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.tflock"])
+    condition     = toset(jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement[2].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.tflock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.tflock"])
     error_message = "Lockfile grants must cover each state key's .tflock object only."
+  }
+}
+
+run "role_and_policy_names_are_unchanged" {
+  command = plan
+
+  variables {
+    repo_name  = "demo"
+    state_keys = ["demo/terraform.tfstate"]
+  }
+
+  assert {
+    condition     = aws_iam_role.this["plan"].name == "demo-plan" && aws_iam_role.this["apply"].name == "demo-apply"
+    error_message = "Role names must stay <repo>-plan / <repo>-apply (renaming replaces the role)."
+  }
+  assert {
+    condition     = aws_iam_role_policy.state_access["plan"].name == "terraform-state-read" && aws_iam_role_policy.state_access["apply"].name == "terraform-state-read-write"
+    error_message = "Inline policy names must stay terraform-state-read / terraform-state-read-write."
+  }
+  assert {
+    condition     = output.plan_role_name == "demo-plan" && output.apply_role_name == "demo-apply"
+    error_message = "plan_role_name / apply_role_name outputs must keep their values."
+  }
+  assert {
+    condition     = [for s in jsondecode(aws_iam_role_policy.state_access["plan"].policy).Statement : s.Sid] == ["StateBucketList", "StateObjectRead", "StateLockFile"] && [for s in jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement : s.Sid] == ["StateBucketList", "StateObjectReadWrite", "StateLockFile"]
+    error_message = "State-access statement sids and order must be preserved."
   }
 }

@@ -27,12 +27,41 @@ locals {
     ["${local.repo_sub_prefix}:environment:${var.apply_environment}"],
     [for branch in var.apply_refs : "${local.repo_sub_prefix}:ref:refs/heads/${branch}"]
   )
-
   plan_workflow_patterns  = [for wf in var.plan_workflows : "${var.github_owner}/${var.repo_name}/.github/workflows/${wf}@*"]
   apply_workflow_patterns = [for wf in var.apply_workflows : "${var.github_owner}/${var.repo_name}/.github/workflows/${wf}@*"]
+
+  # The one definition both role kinds are generated from (ADR-0032). Keys
+  # are the role kind and are part of resource addresses
+  # (aws_iam_role.this["plan"]) -- renaming one is a state move.
+  #   role_suffix      -> role name "<repo_name>-<role_suffix>"
+  #   sub_values       -> token ...:sub patterns the trust policy allows
+  #   workflow_patterns-> optional job_workflow_ref patterns (empty = none)
+  #   policy_name      -> name of the inline state-access policy
+  #   object_sid/object_actions -> the only statement that differs between
+  #                       plan (read) and apply (read-write) state access
+  roles = {
+    plan = {
+      role_suffix       = "plan"
+      sub_values        = local.plan_sub_values
+      workflow_patterns = local.plan_workflow_patterns
+      policy_name       = "terraform-state-read"
+      object_sid        = "StateObjectRead"
+      object_actions    = ["s3:GetObject"]
+    }
+    apply = {
+      role_suffix       = "apply"
+      sub_values        = local.apply_sub_values
+      workflow_patterns = local.apply_workflow_patterns
+      policy_name       = "terraform-state-read-write"
+      object_sid        = "StateObjectReadWrite"
+      object_actions    = ["s3:GetObject", "s3:PutObject"]
+    }
+  }
 }
 
-data "aws_iam_policy_document" "plan_trust" {
+data "aws_iam_policy_document" "trust" {
+  for_each = local.roles
+
   statement {
     effect  = "Allow"
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -48,25 +77,29 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = local.plan_sub_values
+      values   = each.value.sub_values
     }
     dynamic "condition" {
-      for_each = length(local.plan_workflow_patterns) > 0 ? [1] : []
+      for_each = length(each.value.workflow_patterns) > 0 ? [1] : []
       content {
         test     = "StringLike"
         variable = "token.actions.githubusercontent.com:job_workflow_ref"
-        values   = local.plan_workflow_patterns
+        values   = each.value.workflow_patterns
       }
     }
   }
 }
 
-resource "aws_iam_role" "plan" {
-  name               = "${var.repo_name}-plan"
-  assume_role_policy = data.aws_iam_policy_document.plan_trust.json
+resource "aws_iam_role" "this" {
+  for_each = local.roles
+
+  name               = "${var.repo_name}-${each.value.role_suffix}"
+  assume_role_policy = data.aws_iam_policy_document.trust[each.key].json
 }
 
-data "aws_iam_policy_document" "plan_state_access" {
+data "aws_iam_policy_document" "state_access" {
+  for_each = local.roles
+
   statement {
     sid       = "StateBucketList"
     effect    = "Allow"
@@ -79,9 +112,9 @@ data "aws_iam_policy_document" "plan_state_access" {
     }
   }
   statement {
-    sid       = "StateObjectRead"
+    sid       = each.value.object_sid
     effect    = "Allow"
-    actions   = ["s3:GetObject"]
+    actions   = each.value.object_actions
     resources = local.state_object_arns
   }
   statement {
@@ -92,74 +125,33 @@ data "aws_iam_policy_document" "plan_state_access" {
   }
 }
 
-resource "aws_iam_role_policy" "plan_state_access" {
-  name   = "terraform-state-read"
-  role   = aws_iam_role.plan.id
-  policy = data.aws_iam_policy_document.plan_state_access.json
+resource "aws_iam_role_policy" "state_access" {
+  for_each = local.roles
+
+  name   = each.value.policy_name
+  role   = aws_iam_role.this[each.key].id
+  policy = data.aws_iam_policy_document.state_access[each.key].json
 }
 
-data "aws_iam_policy_document" "apply_trust" {
-  statement {
-    effect  = "Allow"
-    actions = ["sts:AssumeRoleWithWebIdentity"]
-    principals {
-      type        = "Federated"
-      identifiers = [var.oidc_provider_arn]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "token.actions.githubusercontent.com:aud"
-      values   = ["sts.amazonaws.com"]
-    }
-    condition {
-      test     = "StringLike"
-      variable = "token.actions.githubusercontent.com:sub"
-      values   = local.apply_sub_values
-    }
-    dynamic "condition" {
-      for_each = length(local.apply_workflow_patterns) > 0 ? [1] : []
-      content {
-        test     = "StringLike"
-        variable = "token.actions.githubusercontent.com:job_workflow_ref"
-        values   = local.apply_workflow_patterns
-      }
-    }
-  }
+# State-only moves from the pre-ADR-0032 addresses. Data sources have no
+# state worth moving. Keep these until every consumer's state (including the
+# hand-applied infra_terraform_roles) has applied them.
+moved {
+  from = aws_iam_role.plan
+  to   = aws_iam_role.this["plan"]
 }
 
-resource "aws_iam_role" "apply" {
-  name               = "${var.repo_name}-apply"
-  assume_role_policy = data.aws_iam_policy_document.apply_trust.json
+moved {
+  from = aws_iam_role.apply
+  to   = aws_iam_role.this["apply"]
 }
 
-data "aws_iam_policy_document" "apply_state_access" {
-  statement {
-    sid       = "StateBucketList"
-    effect    = "Allow"
-    actions   = ["s3:ListBucket"]
-    resources = [var.state_bucket_arn]
-    condition {
-      test     = "StringEquals"
-      variable = "s3:prefix"
-      values   = var.state_keys
-    }
-  }
-  statement {
-    sid       = "StateObjectReadWrite"
-    effect    = "Allow"
-    actions   = ["s3:GetObject", "s3:PutObject"]
-    resources = local.state_object_arns
-  }
-  statement {
-    sid       = "StateLockFile"
-    effect    = "Allow"
-    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = local.state_lockfile_arns
-  }
+moved {
+  from = aws_iam_role_policy.plan_state_access
+  to   = aws_iam_role_policy.state_access["plan"]
 }
 
-resource "aws_iam_role_policy" "apply_state_access" {
-  name   = "terraform-state-read-write"
-  role   = aws_iam_role.apply.id
-  policy = data.aws_iam_policy_document.apply_state_access.json
+moved {
+  from = aws_iam_role_policy.apply_state_access
+  to   = aws_iam_role_policy.state_access["apply"]
 }
