@@ -42,3 +42,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009 |
 | [0030](0030-repo-identity-by-module-output.md) | Repository identity is referenced through module outputs, not name strings | Accepted — extends 0009, 0020, 0022 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
+| [0033](0033-tf-iams-owns-role-naming-and-extra-policies.md) | tf-iams attaches extra policies and owns the role-name convention | Accepted — extends 0027, 0028, 0032 |

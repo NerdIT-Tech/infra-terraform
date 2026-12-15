@@ -134,26 +134,57 @@ module "infra_terraform_roles" {
   apply_refs        = []
   plan_environment  = null
   apply_environment = "production"
+
+  # Extra inline policies are attached by the module (ADR-0033); their
+  # documents are defined below. Policy names are the IAM object names and
+  # must not change.
+  extra_plan_policies = {
+    "read-other-repo-ci-roles" = data.aws_iam_policy_document.plan_reads_other_repo_roles.json
+    "read-state-backend"       = data.aws_iam_policy_document.plan_reads_state_backend.json
+  }
+  extra_apply_policies = {
+    "manage-other-repo-ci-roles" = data.aws_iam_policy_document.apply_manages_other_repo_roles.json
+  }
 }
 
+# State-only moves. Every address below goes straight to its FINAL address
+# inside the module (aws_iam_role.this[...], aws_iam_role_policy.state_access
+# [...], aws_iam_role_policy.extra[...]), skipping the pre-ADR-0032
+# addresses, so there is no chain through the module's own `moved` blocks to
+# get wrong (ADR-0033). Keep them until the hand-apply has happened.
 moved {
   from = aws_iam_role.infra_terraform_plan
-  to   = module.infra_terraform_roles.aws_iam_role.plan
+  to   = module.infra_terraform_roles.aws_iam_role.this["plan"]
 }
 
 moved {
   from = aws_iam_role_policy.infra_terraform_plan_state_access
-  to   = module.infra_terraform_roles.aws_iam_role_policy.plan_state_access
+  to   = module.infra_terraform_roles.aws_iam_role_policy.state_access["plan"]
 }
 
 moved {
   from = aws_iam_role.infra_terraform_apply
-  to   = module.infra_terraform_roles.aws_iam_role.apply
+  to   = module.infra_terraform_roles.aws_iam_role.this["apply"]
 }
 
 moved {
   from = aws_iam_role_policy.infra_terraform_apply_state_access
-  to   = module.infra_terraform_roles.aws_iam_role_policy.apply_state_access
+  to   = module.infra_terraform_roles.aws_iam_role_policy.state_access["apply"]
+}
+
+moved {
+  from = aws_iam_role_policy.apply_manages_other_repo_roles
+  to   = module.infra_terraform_roles.aws_iam_role_policy.extra["apply/manage-other-repo-ci-roles"]
+}
+
+moved {
+  from = aws_iam_role_policy.plan_reads_other_repo_roles
+  to   = module.infra_terraform_roles.aws_iam_role_policy.extra["plan/read-other-repo-ci-roles"]
+}
+
+moved {
+  from = aws_iam_role_policy.plan_reads_state_backend
+  to   = module.infra_terraform_roles.aws_iam_role_policy.extra["plan/read-state-backend"]
 }
 
 # --- IAM management: lets this repo's own CI (via ci-roles.tf) create and
@@ -166,6 +197,13 @@ locals {
   infra_terraform_own_role_arns = [
     module.infra_terraform_roles.plan_role_arn,
     module.infra_terraform_roles.apply_role_arn,
+  ]
+
+  # The "<anything>-plan" / "<anything>-apply" naming convention is defined
+  # once, in the module (ADR-0033), and only turned into ARNs here.
+  ci_role_arn_patterns = [
+    for glob in module.infra_terraform_roles.role_name_globs :
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${glob}"
   ]
 }
 
@@ -189,10 +227,7 @@ data "aws_iam_policy_document" "apply_manages_other_repo_roles" {
     # Scoped by naming convention, not an AWS-enforced boundary -- see
     # ADR-0019's Consequences for what onboarding a repo whose role name
     # would collide with this pattern requires double-checking first.
-    resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*-plan",
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*-apply",
-    ]
+    resources = local.ci_role_arn_patterns
   }
 
   # An explicit Deny always wins over an Allow in the same evaluation, even
@@ -218,12 +253,6 @@ data "aws_iam_policy_document" "apply_manages_other_repo_roles" {
   }
 }
 
-resource "aws_iam_role_policy" "apply_manages_other_repo_roles" {
-  name   = "manage-other-repo-ci-roles"
-  role   = module.infra_terraform_roles.apply_role_name
-  policy = data.aws_iam_policy_document.apply_manages_other_repo_roles.json
-}
-
 # infra-terraform's *plan* role needs the read-only half of the same
 # access: ci-roles.tf's aws_iam_role/aws_iam_role_policy resources for
 # every other repo are refreshed (a Get call) on every plan, not just an
@@ -239,17 +268,8 @@ data "aws_iam_policy_document" "plan_reads_other_repo_roles" {
       "iam:ListRolePolicies",
       "iam:ListAttachedRolePolicies",
     ]
-    resources = [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*-plan",
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/*-apply",
-    ]
+    resources = local.ci_role_arn_patterns
   }
-}
-
-resource "aws_iam_role_policy" "plan_reads_other_repo_roles" {
-  name   = "read-other-repo-ci-roles"
-  role   = module.infra_terraform_roles.plan_role_name
-  policy = data.aws_iam_policy_document.plan_reads_other_repo_roles.json
 }
 
 # Since this config now manages the state bucket and OIDC provider itself
@@ -294,10 +314,4 @@ data "aws_iam_policy_document" "plan_reads_state_backend" {
     ]
     resources = [aws_iam_openid_connect_provider.github_actions.arn]
   }
-}
-
-resource "aws_iam_role_policy" "plan_reads_state_backend" {
-  name   = "read-state-backend"
-  role   = module.infra_terraform_roles.plan_role_name
-  policy = data.aws_iam_policy_document.plan_reads_state_backend.json
 }
