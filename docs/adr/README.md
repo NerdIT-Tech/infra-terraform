@@ -39,7 +39,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
 | [0027](0027-own-ci-roles-via-tf-iams.md) | infra-terraform's own CI role pair uses `modules/aws/tf-iams` | Accepted — amends 0019, 0026 |
 | [0028](0028-trust-root-file-structure.md) | Hand-applied resources live in `trust-root.tf` | Accepted — amends 0026, 0027 (file name) |
-| [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009 |
+| [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009; amended (`allow_auto_merge`) |
 | [0030](0030-repo-identity-by-module-output.md) | Repository identity is referenced through module outputs, not name strings | Accepted — extends 0009, 0020, 0022 |
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |

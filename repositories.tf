@@ -110,6 +110,11 @@ module "terraform_provider_omada" {
   visibility  = "public"
   topics      = ["terraform-provider", "omada", "tplink", "go", "golang"]
 
+  # dependabot-merge.yml runs `gh pr merge --auto --squash` (#71).
+  policy = {
+    allow_auto_merge = true
+  }
+
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
 }
