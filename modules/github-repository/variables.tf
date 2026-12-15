@@ -1,6 +1,6 @@
 variable "profile" {
   description = <<-EOT
-    Repository shape. Sets the policy defaults; any explicit argument below
+    Repository shape. Sets the policy defaults; any attribute set in `policy`
     overrides the profile. See ADR-0029 for the exact values.
       standard      - new repo: squash-only, branch protection on, 1 review.
       adopted_legacy - pre-existing repo adopted as-is: auto_init off, wiki and
@@ -28,12 +28,6 @@ variable "description" {
   description = "Repository description."
   type        = string
   default     = ""
-}
-
-variable "auto_init" {
-  description = "Override of the profile default (null = use the profile). Initialize the repository with a default branch on creation. Only affects creation -- set to false when importing a repo that already has content, to avoid a spurious plan diff."
-  type        = bool
-  default     = null
 }
 
 variable "visibility" {
@@ -64,22 +58,10 @@ variable "has_issues" {
   default     = true
 }
 
-variable "has_wiki" {
-  description = "Override of the profile default (null = use the profile). Enable the wiki for the repository."
-  type        = bool
-  default     = null
-}
-
 variable "enable_pages" {
   description = "Enable GitHub Pages, built from a GitHub Actions workflow (not the legacy branch-based build)."
   type        = bool
   default     = false
-}
-
-variable "has_projects" {
-  description = "Override of the profile default (null = use the profile). Enable GitHub Projects for the repository."
-  type        = bool
-  default     = null
 }
 
 variable "gitignore_template" {
@@ -91,30 +73,6 @@ variable "gitignore_template" {
 variable "license_template" {
   description = "License template to seed the repository with (requires auto_init)."
   type        = string
-  default     = null
-}
-
-variable "allow_squash_merge" {
-  description = "Override of the profile default (null = use the profile). Allow squash merges."
-  type        = bool
-  default     = null
-}
-
-variable "allow_merge_commit" {
-  description = "Override of the profile default (null = use the profile). Allow merge commits."
-  type        = bool
-  default     = null
-}
-
-variable "allow_rebase_merge" {
-  description = "Override of the profile default (null = use the profile). Allow rebase merges."
-  type        = bool
-  default     = null
-}
-
-variable "delete_branch_on_merge" {
-  description = "Override of the profile default (null = use the profile). Automatically delete head branches after merge."
-  type        = bool
   default     = null
 }
 
@@ -130,28 +88,10 @@ variable "default_branch" {
   default     = "main"
 }
 
-variable "enable_branch_protection" {
-  description = "Override of the profile default (null = use the profile). Enable branch protection on the default branch."
-  type        = bool
-  default     = null
-}
-
-variable "required_approving_review_count" {
-  description = "Override of the profile default (null = use the profile). Number of approving reviews required before a PR can be merged."
-  type        = number
-  default     = null
-}
-
 variable "require_code_owner_reviews" {
   description = "Require review from a code owner before a PR can be merged."
   type        = bool
   default     = false
-}
-
-variable "required_status_checks" {
-  description = "Override of the profile default (null = use the profile). List of status check contexts required to pass before merging."
-  type        = list(string)
-  default     = null
 }
 
 variable "enforce_admins" {
@@ -164,4 +104,44 @@ variable "require_signed_commits" {
   description = "Require commits pushed to the default branch to be signed."
   type        = bool
   default     = true
+}
+
+variable "policy" {
+  description = <<-EOT
+    Per-repository overrides of the profile's policy defaults (ADR-0034). Set
+    only what differs from the profile; an omitted or null attribute uses the
+    profile value. Unknown attributes are rejected by the type. The ten knobs
+    and their profile values are the ADR-0029 table:
+      auto_init                       bool         create an initial commit; only
+                                                   affects creation (set false when
+                                                   importing a repo with content)
+      has_wiki                        bool         enable the wiki
+      has_projects                    bool         enable GitHub Projects
+      allow_squash_merge              bool         allow squash merges
+      allow_merge_commit              bool         allow merge commits
+      allow_rebase_merge              bool         allow rebase merges
+      delete_branch_on_merge          bool         delete head branches after merge
+      enable_branch_protection        bool         protect the default branch
+      required_approving_review_count number       approving reviews required
+      required_status_checks          list(string) status check contexts required
+    Profile values: see local.profiles in main.tf.
+  EOT
+  type = object({
+    auto_init                       = optional(bool)
+    has_wiki                        = optional(bool)
+    has_projects                    = optional(bool)
+    allow_squash_merge              = optional(bool)
+    allow_merge_commit              = optional(bool)
+    allow_rebase_merge              = optional(bool)
+    delete_branch_on_merge          = optional(bool)
+    enable_branch_protection        = optional(bool)
+    required_approving_review_count = optional(number)
+    required_status_checks          = optional(list(string))
+  })
+  default = {}
+
+  validation {
+    condition     = var.policy.required_approving_review_count == null ? true : var.policy.required_approving_review_count >= 0 && var.policy.required_approving_review_count <= 6 && var.policy.required_approving_review_count == floor(var.policy.required_approving_review_count)
+    error_message = "policy.required_approving_review_count must be an integer from 0 to 6."
+  }
 }
