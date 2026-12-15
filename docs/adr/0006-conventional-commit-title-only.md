@@ -15,7 +15,7 @@ branch, or lint just the PR title.
 `conventional-commits.yml` lints only the **PR title** against
 [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`,
 `fix:`, `chore:`, etc.) via `amannn/action-semantic-pull-request`, on
-`pull_request_target` so it also works cleanly for PRs opened from forks.
+`pull_request` (originally `pull_request_target`; see the amendment below).
 Individual commits within a branch are never linted.
 
 ## Alternatives considered
@@ -48,6 +48,26 @@ Individual commits within a branch are never linted.
   type and scope checks still apply identically to those PRs. Any human PR
   that genuinely can't reference an issue can opt in to the same label, but
   this is the exception, not the default.
-- Because this runs on `pull_request_target`, the workflow file itself is
+- ~~Because this runs on `pull_request_target`, the workflow file itself is
   read from `main`, not from the PR branch — a PR can't alter or disable
-  this check on itself even if it edits `conventional-commits.yml`.
+  this check on itself.~~ Superseded by the amendment below.
+
+## Amendment (2026-12-15): run on `pull_request`, not `pull_request_target`
+
+GitHub now blocks `pull_request_target` by default on public repositories.
+Every Conventional Commits run ended in `startup_failure`, so the required
+`Lint PR title` check stayed "Expected" and never completed. The workflow
+now uses `pull_request`.
+
+- **Why not an Actions event policy that allows the event:** the
+  `integrations/github` provider (6.13.0) has no resource for Actions
+  policies, so the policy could only be created by hand, outside Terraform.
+  This repo manages repository settings with Terraform.
+- **What this changes:** the workflow file is read from the PR's merge
+  commit, so a PR can edit `conventional-commits.yml` and change the check
+  on itself. The `main` ruleset and the admin-bypass rules in ADR-0048
+  still gate every merge.
+- **Read-only tokens:** Dependabot and fork PRs get a read-only
+  `GITHUB_TOKEN` under `pull_request`, so the sticky comment on a bad title
+  can't be posted for them. The check still fails and shows the reason in
+  the job log.
