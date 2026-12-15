@@ -1,47 +1,64 @@
 # AWS CI role pairs for every Terraform-consuming repo except infra-terraform
-# itself, whose own plan/apply roles stay in bootstrap/ (chicken-and-egg --
-# CI can't create the credentials it needs to run itself). Every other
+# itself, whose own plan/apply roles are in trust-root.tf (CI can't
+# create or modify the credentials it needs to run itself). Every other
 # repo's role pair is generated here, applied through this repo's normal
-# plan-gated pipeline (ADR-0003) instead of a hand-run bootstrap/ apply --
-# see ADR-0019. The role pair itself is built by modules/aws/tf-iams/, one
-# call per var.ci_repositories entry -- see ADR-0020 for why this moved from
-# an inline for_each block (ADR-0019's original shape) into a module.
+# plan-gated pipeline (ADR-0003) -- see ADR-0019. The
+# role pair itself is built by modules/aws/tf-iams/, one call per
+# local.ci_repositories entry -- see ADR-0020 for why this moved from an inline
+# for_each block (ADR-0019's original shape) into a module.
 #
-# To add a repo: add an entry to var.ci_repositories (variables.tf), then
+# To add a repo: add its module to repositories.tf, add an entry to
+# local.ci_repositories below (keyed by the CI role-pair name), then
 # read its plan/apply ARNs from the ci_role_arns output (outputs.tf) and
 # set them as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN
-# Actions variables.
+# Actions variables. See ADR-0031 for why this is a local, not a variable.
 
-# ARNs constructed directly rather than looked up via data sources -- both
-# are fully deterministic from inputs already available (S3 bucket ARNs
-# have no account-ID component; the OIDC provider's ARN is just its fixed
-# URL path under this account). A data source lookup would need its own
-# IAM read grant (iam:ListOpenIDConnectProviders/GetOpenIDConnectProvider,
-# s3:GetBucketLocation) on the read-only plan role just to resolve
-# something computable from values already in hand -- unnecessary surface
-# for a role ADR-0010 deliberately keeps minimal. aws_caller_identity needs
-# no IAM grant at all (sts:GetCallerIdentity is allowed by default).
-data "aws_caller_identity" "current" {}
+# The OIDC provider and state bucket are managed in trust-root.tf (same
+# config and state, ADR-0026), so their ARNs are referenced directly.
 
+# Repos (within github_owner) other than infra-terraform that get their own
+# AWS plan/apply IAM role pair, one per entry, named "<repo>-plan" /
+# "<repo>-apply" and scoped only to that repo's own state_keys -- no
+# cross-repo access, by construction (ADR-0017). Each entry sets repo_name
+# to module.<repo>.name, so a typo fails at plan time instead of minting
+# roles for a repo this config doesn't manage (ADR-0030).
+#
+# Entries are the module's `config` object (ADR-0036). State only what differs
+# from the module's defaults, which live in modules/aws/tf-iams and nowhere
+# else; a misspelled or unknown key fails the plan instead of being ignored.
+# Fields: repo_name, state_keys (list: one Terraform root per service can each
+# have its own state key), plan_refs, apply_refs, plan_environment,
+# apply_environment (ADR-0018), plan_workflows, apply_workflows (ADR-0020).
+# Widening apply_refs bypasses the required-reviewer environment gate
+# (ADR-0003/ADR-0012) -- read the module's apply_refs warning first.
 locals {
-  oidc_provider_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
-  state_bucket_arn  = "arn:aws:s3:::${var.state_bucket_name}"
+  ci_repositories = {
+    gitops = {
+      repo_name = module.gitops.name
+      # gitops/gha-runner/terraform.tfstate deliberately excluded: that
+      # service is applied by hand only, never planned/applied by gitops's
+      # own CI (see that repo's ADR-0005 and its terraform-pr.yml plan
+      # matrix) -- no reason for this role to read it. Add it here if that
+      # ever changes.
+      state_keys = ["gitops/omada/terraform.tfstate"]
+      # gitops's terraform-pr.yml plan job declares `environment: homelab`
+      # to reach Proxmox connection secrets/vars scoped to that environment,
+      # and its apply job is gated by that same homelab environment, not a
+      # "production" one -- see ADR-0018.
+      plan_environment  = "homelab"
+      apply_environment = "homelab"
+    }
+  }
 }
 
 module "ci_roles" {
   source   = "./modules/aws/tf-iams"
-  for_each = var.ci_repositories
+  for_each = local.ci_repositories
 
-  repo_name         = each.key
+  # each.value is passed through whole: omitted keys take the module's
+  # defaults and an unknown key fails the plan (ADR-0036).
+  config            = each.value
   github_owner      = var.github_owner
-  oidc_provider_arn = local.oidc_provider_arn
-  state_bucket_arn  = local.state_bucket_arn
-  state_keys        = each.value.state_keys
-
-  plan_refs         = each.value.plan_refs
-  apply_refs        = each.value.apply_refs
-  plan_environment  = each.value.plan_environment
-  apply_environment = each.value.apply_environment
-  plan_workflows    = each.value.plan_workflows
-  apply_workflows   = each.value.apply_workflows
+  oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
+  state_bucket_arn  = aws_s3_bucket.terraform_state.arn
 }
