@@ -13,6 +13,11 @@
 #   repositories    = ["some-repo", "another-repo"]
 # }
 
+# The software factory's App (michaeldcanady-sandcastle-bot) is installed on
+# All repositories, so it needs no block here. Do not re-add one for it: the
+# resource calls a user-to-server API that CI's installation token can't use
+# (see the note in ADR-0022).
+
 locals {
   # Every repo this org's own Terraform manages (repositories.tf) needs the
   # Terraform App (ADR-0001) to be able to see it. Derived from those same

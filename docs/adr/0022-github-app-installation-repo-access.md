@@ -72,3 +72,17 @@ too, and only their repository *access* becomes declarative.
   README.md's Authentication section. Same manual-sync obligation ADR-0001
   already noted: the App's permissions aren't themselves managed by this
   Terraform, so widening them is a separate GitHub-side step.
+
+## Update (2026-12-15): not usable from CI as configured
+
+`github_app_installation_repositories` calls
+`GET /user/installations/{id}/repositories`, a user-to-server endpoint. CI
+authenticates the `github` provider as an App installation, and installation
+tokens always get `403 Resource not accessible by integration` there, so the
+first apply of `module.factory_app` (#149) failed. Granting the Terraform App
+more permissions doesn't help, because the token type is the problem.
+
+The factory App is now installed on **All repositories**, so its block was
+removed. The module stays, but using it needs a user token (a classic PAT
+with `repo`, via an aliased provider) rather than the App credentials. Don't
+add a block until that exists.

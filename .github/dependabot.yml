@@ -4,14 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-
-  - package-ecosystem: "terraform"
-    directory: "/bootstrap"
-    schedule:
-      interval: "weekly"
+    labels:
+      - "no-issue-required"
     commit-message:
       prefix: "chore"
       include: "scope"
@@ -20,6 +14,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    labels:
+      - "no-issue-required"
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -28,6 +24,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    labels:
+      - "no-issue-required"
     commit-message:
       prefix: "chore"
       include: "scope"

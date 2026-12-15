@@ -2,13 +2,17 @@
 # repository, copy this block, change the module name/`name`, and adjust
 # the other arguments as needed.
 #
+# Each block names a `profile` (ADR-0029) -- "standard" when omitted -- and
+# states only what differs from it. Profiles live in
+# modules/github-repository/main.tf.
+#
 # Tag repos that are infrastructure/tooling (not an app or library) with
 # `topics = ["infrastructure", ...]` -- see ADR-0014. This replaces naming
 # convention (an `infra-` prefix) as the way to identify them.
 
 # infra-terraform manages its own repo settings the same way it manages
 # every other repo here -- there's no chicken-and-egg blocking it the way
-# there is for its own AWS credentials (bootstrap/README.md): the GitHub
+# there is for its own AWS credentials (trust-root.tf): the GitHub
 # App (ADR-0001) already has Administration/Contents access to this repo
 # independent of anything Terraform has created, so the normal plan-gated
 # CI pipeline (ADR-0003) can safely apply changes here too. The repo
@@ -19,13 +23,12 @@ module "infra_terraform" {
 
   name        = "infra-terraform"
   description = "Terraform for NerdIT-Tech's GitHub-managed assets -- repositories, CI IAM roles, and GitHub App installation access."
+  profile     = "terraform_iac"
   visibility  = "public"
   topics      = ["infrastructure", "terraform"]
-  auto_init   = false # importing a repo that already has content -- see modules/github-repository/variables.tf
 
-  enable_branch_protection        = true
-  required_approving_review_count = 0 # solo-maintained today; raise this the day a second reviewer is added
-  required_status_checks          = ["Plan", "Lint PR title"]
+  # profile terraform_iac: 0 reviews because solo-maintained today; set
+  # required_approving_review_count when a second reviewer is added.
 }
 
 module "servicenow_sdk_for_go" {
@@ -38,9 +41,6 @@ module "servicenow_sdk_for_go" {
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "dot_github" {
@@ -52,9 +52,6 @@ module "dot_github" {
   topics      = ["github", "github-actions", "github-templates", "github-workflows"]
 
   license_template = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "tplink_omada_sdk_for_go" {
@@ -68,8 +65,9 @@ module "tplink_omada_sdk_for_go" {
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
 
-  enable_branch_protection        = true
-  required_approving_review_count = 0
+  policy = {
+    required_approving_review_count = 0
+  }
 
   # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
   # doesn't have the Pages repository permission, so `terraform apply` fails
@@ -94,9 +92,6 @@ module "terraform_provider_omada" {
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
-
-  enable_branch_protection        = true
-  required_approving_review_count = 1
 }
 
 module "pkg_linux" {
@@ -104,19 +99,9 @@ module "pkg_linux" {
 
   name        = "pkg-linux"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
-  auto_init   = false
-
-  has_wiki     = true
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
-
-  enable_branch_protection = false
 }
 
 module "secret_lifecycle_orchestrator" {
@@ -124,19 +109,9 @@ module "secret_lifecycle_orchestrator" {
 
   name        = "secret-lifecycle-orchestrator"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["go", "golang", "secrets", "security", "automation"]
-  auto_init   = false
-
-  has_wiki     = true
-  has_projects = true
-
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
-
-  enable_branch_protection = false
 }
 
 module "infra_runners" {
@@ -144,19 +119,30 @@ module "infra_runners" {
 
   name        = "infra-runners"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["infrastructure"]
-  auto_init   = false
+}
 
-  has_wiki     = true
-  has_projects = true
+module "devcontainer_features" {
+  source = "./modules/github-repository"
 
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = true
-  delete_branch_on_merge = false
+  name        = "devcontainer-features"
+  description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
+  visibility  = "public"
+  topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
+}
 
-  enable_branch_protection = false
+module "software_factory" {
+  source = "./modules/github-repository"
+
+  name        = "software-factory"
+  description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
+  visibility  = "public"
+  topics      = ["infrastructure", "software-factory"]
+  policy = {
+    auto_init = false # History arrives by push, so no initial commit.
+  }
 }
 
 module "gitops" {
@@ -164,17 +150,48 @@ module "gitops" {
 
   name        = "gitops"
   description = "" # TODO: confirm/edit description
+  profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["infrastructure"]
-  auto_init   = false
 
-  has_wiki     = false
-  has_projects = true
+  # Adopted legacy, but already trimmed down from the profile.
+  policy = {
+    has_wiki               = false
+    allow_rebase_merge     = false
+    delete_branch_on_merge = true
+  }
+}
 
-  allow_squash_merge     = true
-  allow_merge_commit     = true
-  allow_rebase_merge     = false
-  delete_branch_on_merge = true
+module "homeassistant_iac" {
+  source = "./modules/github-repository"
 
-  enable_branch_protection = false
+  name        = "homeassistant-iac"
+  description = "IaC for Home Assistant deployment and related infrastructure."
+  profile     = "terraform_iac"
+  visibility  = "public"
+  topics      = ["infrastructure", "home-assistant", "terraform", "iac"]
+
+  # profile terraform_iac (0 reviews: solo-maintained today), plus:
+  policy = {
+    has_projects       = true
+    allow_merge_commit = true
+  }
+}
+
+module "ai_tools" {
+  source = "./modules/github-repository"
+
+  name        = "ai-tools"
+  description = "Agents, skills, and other AI tooling shared across NerdIT-Tech repos."
+  visibility  = "public"
+  topics      = ["infrastructure", "ai", "agents", "skills"]
+}
+
+module "adr" {
+  source = "./modules/github-repository"
+
+  name        = "adr"
+  description = "Architecture Decision Records (ADRs) at the org level."
+  visibility  = "public"
+  topics      = ["infrastructure", "adr", "documentation"]
 }

@@ -1,8 +1,3 @@
-output "name" {
-  description = "Repository name, as passed to var.name -- exposed so other configs (e.g. github-app-installations.tf) can reference it instead of retyping the string."
-  value       = github_repository.this.name
-}
-
 output "full_name" {
   description = "Full repository name, in \"owner/name\" form."
   value       = github_repository.this.full_name
@@ -21,4 +16,9 @@ output "node_id" {
 output "repo_id" {
   description = "REST API repository ID."
   value       = github_repository.this.repo_id
+}
+
+output "name" {
+  description = "Repository name (without the owner). Reference this instead of repeating the name as a string so Terraform sees the dependency."
+  value       = github_repository.this.name
 }
