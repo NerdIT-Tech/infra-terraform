@@ -1,6 +1,6 @@
 # ADR-0023: Manage infra-terraform's own repo via the normal pipeline, not a bootstrap
 
-**Status:** Accepted
+**Status:** Accepted — amended by ADR-0046 (`prevent_destroy` does not protect against a removed module block)
 **Date:** 2026-08-16
 
 ## Context

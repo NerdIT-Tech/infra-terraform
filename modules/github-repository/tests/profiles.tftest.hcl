@@ -428,3 +428,12 @@ run "role_arn_variable_collision_rejected" {
 
   expect_failures = [var.actions_variables]
 }
+
+run "archives_instead_of_deleting" {
+  command = plan
+
+  assert {
+    condition     = github_repository.this.archive_on_destroy == true
+    error_message = "repositories must archive, not delete, when destroyed (ADR-0046)"
+  }
+}

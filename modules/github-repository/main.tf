@@ -74,16 +74,25 @@ resource "github_repository" "this" {
   allow_rebase_merge     = local.effective.allow_rebase_merge
   delete_branch_on_merge = local.effective.delete_branch_on_merge
 
+  archive_on_destroy = true
+
   # Pages is managed via the separate github_repository_pages resource
   # below when enable_pages is set -- ignore_changes here stops this
   # resource's own refresh from fighting that one over the pages block.
   #
-  # prevent_destroy guards against a repo disappearing as a side effect of
-  # editing repositories.tf (a module block removed by a bad refactor or a
-  # botched merge conflict) -- deleting a GitHub repo through Terraform must
-  # be a deliberate two-step act (drop this line in its own reviewed PR,
-  # then apply the destroy), never a side effect a normal plan can carry
-  # out unnoticed. See ADR-0023.
+  # Two separate guards against losing a repo (ADR-0046, ADR-0023):
+  #
+  # - prevent_destroy blocks destroying or replacing the resource while this
+  #   block exists, e.g. an attribute change that forces a new repo. It does
+  #   NOT help when the whole `module` block is removed or renamed: the
+  #   lifecycle rule is removed with the configuration, and the plan shows a
+  #   plain destroy.
+  # - archive_on_destroy turns that destroy into an archive, so the repo and
+  #   its history survive. check-no-destroy.py also fails the plan and apply
+  #   jobs on any repository delete unless the PR carries `allow-destroy`.
+  #
+  # Deleting a repo for real: add the label, and drop archive_on_destroy and
+  # prevent_destroy in their own reviewed PR first.
   lifecycle {
     ignore_changes  = [pages]
     prevent_destroy = true
