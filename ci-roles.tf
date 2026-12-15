@@ -1,5 +1,5 @@
 # AWS CI role pairs for every Terraform-consuming repo except infra-terraform
-# itself, whose own plan/apply roles are in state-backend.tf (CI can't
+# itself, whose own plan/apply roles are in trust-root.tf (CI can't
 # create or modify the credentials it needs to run itself). Every other
 # repo's role pair is generated here, applied through this repo's normal
 # plan-gated pipeline (ADR-0003) -- see ADR-0019. The
@@ -14,7 +14,7 @@
 # set them as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN
 # Actions variables.
 
-# The OIDC provider and state bucket are managed in state-backend.tf (same
+# The OIDC provider and state bucket are managed in trust-root.tf (same
 # config and state, ADR-0026), so their ARNs are referenced directly.
 
 # Repositories (from repositories.tf) that may get a CI role pair. A

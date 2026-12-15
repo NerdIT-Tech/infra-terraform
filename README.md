@@ -36,7 +36,7 @@ teams/permissions/etc. as they're added later.
   [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md), and
   [ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
-- `state-backend.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
+- `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
   the same config and state as everything else
   ([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)), but CI can
@@ -117,15 +117,15 @@ This is a normal reviewed PR through this repo's own plan-gated pipeline
 ([ADR-0003](docs/adr/0003-plan-gated-apply-pipeline.md)), not a hand-run
 hand-run apply — see [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
 for why, and for the one exception (`infra-terraform`'s own role pair,
-still defined in `state-backend.tf`). Making this possible means this repo's own
+still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
 role pairs — scoped to role names matching `*-plan`/`*-apply`, with an
-explicit `Deny` (in `state-backend.tf`) preventing it from ever
+explicit `Deny` (in `trust-root.tf`) preventing it from ever
 touching its own `infra-terraform-plan`/`infra-terraform-apply` roles.
 
 ### Changing the state backend
 
-Anything in `state-backend.tf` — the bucket and its settings, the OIDC
+Anything in `trust-root.tf` — the bucket and its settings, the OIDC
 provider, `infra-terraform`'s own roles and their policies — is in this
 repo's normal state, so every PR plan shows drift or changes to it. But CI's
 apply role deliberately has no permission to change any of it
@@ -188,7 +188,7 @@ locking (`use_lockfile`, Terraform >= 1.10 — see `required_version` in
 supersedes the earlier Actions-cache approach in
 [ADR-0002](docs/adr/0002-local-state-via-actions-cache.md)). The bucket
 and this repo's *own* AWS IAM role pair are defined in
-[`state-backend.tf`](state-backend.tf), in this same config and state
+[`trust-root.tf`](trust-root.tf), in this same config and state
 ([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)); CI can plan
 them but only a hand-run apply can change them. Every *other*
 Terraform-consuming repo's role pair is created by this repo's own CI ([ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
@@ -207,7 +207,7 @@ terraform init \
 ```
 
 CI authenticates to AWS via GitHub Actions OIDC (`aws-actions/configure-aws-credentials`),
-assuming one of two IAM roles defined in `state-backend.tf`:
+assuming one of two IAM roles defined in `trust-root.tf`:
 
 - `TF_AWS_PLAN_ROLE_ARN` — read-only, used by `terraform-pr.yml` and by
   `terraform-apply.yml`'s `plan` job. Can't write state under any
@@ -267,7 +267,7 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     this is the job that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
-    with an explicit `Deny` (in `state-backend.tf`) blocking it from ever
+    with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
