@@ -11,12 +11,13 @@ on:
       - ".github/workflows/terraform-apply.yml"
   workflow_dispatch: {}
 
-# Shared with terraform-pr.yml. State locking is now handled natively by
-# the S3 backend's `use_lockfile` conditional writes (ADR-0010), so this is
-# no longer the only thing preventing corruption -- kept anyway so a PR plan
-# and an apply don't pile up waiting on each other's lock.
+# Applies queue in their own group, shared with no other workflow (ADR-0047).
+# GitHub keeps at most one pending run per group and cancels an older pending
+# one, so nothing but another apply may enter this group: a PR plan or the
+# drift check would otherwise replace a queued, already-reviewed apply. The
+# apply job holds the group while it waits for `production` approval.
 concurrency:
-  group: terraform-state
+  group: terraform-apply
   cancel-in-progress: false
 
 env:
@@ -80,8 +81,8 @@ jobs:
       - id: plan
         if: steps.resolve.outputs.pr-number == ''
         # Bounds a hung plan (seen stuck 31+ min with no bound before) so it
-        # fails fast instead of sitting on the shared `terraform-state`
-        # concurrency group and blocking every other PR/apply behind it.
+        # fails fast instead of sitting on the `terraform-apply`
+        # concurrency group and blocking every later apply behind it.
         timeout-minutes: 15
         uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v1
         with:
@@ -156,7 +157,9 @@ jobs:
         run: terraform show -json "${{ env.TF_PLAN_FILE }}" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
 
       - name: terraform apply
-        run: terraform apply -input=false -auto-approve ${{ env.TF_PLAN_FILE }}
+        # -lock-timeout: a PR plan or drift check may briefly hold the S3 lock
+        # now that they no longer queue behind applies (ADR-0047).
+        run: terraform apply -input=false -lock-timeout=5m -auto-approve ${{ env.TF_PLAN_FILE }}
 
   # The PR's sticky plan comment (from terraform-pr.yml) has now been
   # applied and is no longer useful — remove it rather than leave stale

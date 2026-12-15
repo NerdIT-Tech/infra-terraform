@@ -11,13 +11,14 @@ on:
   # is checked to cover terraform-apply.yml's paths (ADR-0015, ADR-0037).
   pull_request:
 
-# Shared with terraform-apply.yml. State locking is now handled natively by
-# the S3 backend's `use_lockfile` conditional writes (ADR-0010), so this is
-# no longer the only thing preventing corruption -- kept anyway so a PR plan
-# and an apply don't pile up waiting on each other's lock.
+# Per-ref group, deliberately not shared with terraform-apply.yml (ADR-0047):
+# GitHub keeps one pending run per group and cancels the older pending one, so
+# a plan sharing the apply's group could replace a queued apply. Pushing again
+# to the same PR cancels its now-stale plan. A PR plan that overlaps an apply
+# is arbitrated by the S3 native lock (ADR-0010).
 concurrency:
-  group: terraform-state
-  cancel-in-progress: false
+  group: terraform-plan-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   TF_VERSION: "1.10.5"
@@ -104,8 +105,12 @@ jobs:
       # success/failure path of a real plan already released its own S3
       # native lock (ADR-0010) -- this only matters for a plan step that was
       # killed by cancellation or the timeout above.
+      #
+      # Skipped when the plan succeeded: terraform already released its lock,
+      # and with plans no longer serialized behind applies the object may now
+      # be an apply's lock (ADR-0047).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
-        if: ${{ always() && steps.tf-changed.outputs.terraform == 'true' }}
+        if: ${{ always() && steps.tf-changed.outputs.terraform == 'true' && steps.plan.outcome != 'success' }}
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
