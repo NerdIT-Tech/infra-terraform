@@ -43,5 +43,6 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0030](0030-repo-identity-by-module-output.md) | Repository identity is referenced through module outputs, not name strings | Accepted — extends 0009, 0020, 0022 |
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
+| [0033](0033-tf-iams-owns-role-naming-and-extra-policies.md) | tf-iams attaches extra policies and owns the role-name convention | Accepted — extends 0027, 0028, 0032 |
 | [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
 | [0035](0035-plan-lock-with-opt-in-plan-command.md) | One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock | Accepted — amends 0024, 0005; extends 0004 |

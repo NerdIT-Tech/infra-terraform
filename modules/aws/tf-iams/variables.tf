@@ -82,3 +82,15 @@ variable "apply_workflows" {
   type        = list(string)
   default     = []
 }
+
+variable "extra_plan_policies" {
+  description = "Extra inline policies to attach to the plan role: map of policy name to policy JSON. Names are part of the IAM object, so keep them stable. Values may depend on this module's own outputs (see ADR-0033)."
+  type        = map(string)
+  default     = {}
+}
+
+variable "extra_apply_policies" {
+  description = "Extra inline policies to attach to the apply role: map of policy name to policy JSON. Same rules as extra_plan_policies."
+  type        = map(string)
+  default     = {}
+}
