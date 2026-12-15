@@ -8,7 +8,7 @@
 
 # infra-terraform manages its own repo settings the same way it manages
 # every other repo here -- there's no chicken-and-egg blocking it the way
-# there is for its own AWS credentials (bootstrap/README.md): the GitHub
+# there is for its own AWS credentials (state-backend.tf): the GitHub
 # App (ADR-0001) already has Administration/Contents access to this repo
 # independent of anything Terraform has created, so the normal plan-gated
 # CI pipeline (ADR-0003) can safely apply changes here too. The repo
