@@ -1,4 +1,4 @@
-# ADR-0040: tf-iams `config` validations derive from the key locals
+# ADR-0041: tf-iams `config` validations derive from the key locals
 
 **Status:** Accepted — amends 0036 (validation mechanism only)
 **Date:** 2026-12-15

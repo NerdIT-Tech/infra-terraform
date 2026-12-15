@@ -16,7 +16,7 @@ locals {
 
   # Required keys (no default). The values are type exemplars only; they are
   # never merged into local.config. Adding a key here or to config_defaults is
-  # all the validations on var.config need (ADR-0040).
+  # all the validations on var.config need (ADR-0041).
   config_required = {
     repo_name  = ""
     state_keys = []
