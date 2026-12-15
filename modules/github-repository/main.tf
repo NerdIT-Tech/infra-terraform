@@ -28,6 +28,8 @@ locals {
       required_approving_review_count = 1
       required_status_checks          = []
     }
+    # required_status_checks must equal workflow job names; checked offline by
+    # .github/scripts/check-required-checks.py (ADR-0039).
     terraform_iac = {
       auto_init                       = false
       has_wiki                        = false
