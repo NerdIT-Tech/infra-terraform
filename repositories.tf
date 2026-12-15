@@ -160,6 +160,35 @@ module "gitops" {
     allow_rebase_merge     = false
     delete_branch_on_merge = true
   }
+
+  # AWS plan/apply role pair (ADR-0042). The OIDC provider and state bucket
+  # live in trust-root.tf (same state, ADR-0026).
+  ci = {
+    github_owner      = var.github_owner
+    oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
+    state_bucket_arn  = aws_s3_bucket.terraform_state.arn
+    config = {
+      # gitops/gha-runner/terraform.tfstate deliberately excluded: that
+      # service is applied by hand only, never planned/applied by gitops's
+      # own CI (see that repo's ADR-0005 and its terraform-pr.yml plan
+      # matrix) -- no reason for this role to read it. Add it here if that
+      # ever changes.
+      state_keys = ["gitops/omada/terraform.tfstate"]
+      # gitops's terraform-pr.yml plan job declares `environment: homelab`
+      # to reach Proxmox connection secrets/vars scoped to that environment,
+      # and its apply job is gated by that same homelab environment -- see
+      # ADR-0018.
+      plan_environment  = "homelab"
+      apply_environment = "homelab"
+    }
+  }
+}
+
+# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0042): same
+# resources, new address, so the plan must show no create/destroy.
+moved {
+  from = module.ci_roles["gitops"]
+  to   = module.gitops.module.ci[0]
 }
 
 module "homeassistant_iac" {

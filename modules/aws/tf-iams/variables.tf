@@ -87,26 +87,28 @@ variable "config" {
     error_message = "config must be an object."
   }
 
+  # The conditions below read the key list and kinds from locals in main.tf
+  # (Terraform >= 1.9 lets validations reference them), so keys are written once.
   validation {
-    condition = !can(keys(var.config)) ? true : length(setsubtract(
-      keys(var.config),
-      ["repo_name", "state_keys", "plan_refs", "apply_refs", "plan_environment", "apply_environment", "plan_workflows", "apply_workflows"],
-    )) == 0
-    error_message = "config has an unknown key. Allowed: repo_name, state_keys, plan_refs, apply_refs, plan_environment, apply_environment, plan_workflows, apply_workflows."
+    condition     = !can(keys(var.config)) ? true : length(setsubtract(keys(var.config), local.config_allowed_keys)) == 0
+    error_message = "config has an unknown key. Allowed: ${join(", ", local.config_allowed_keys)}."
   }
 
   validation {
-    condition     = !can(keys(var.config)) ? true : alltrue([for k in ["repo_name", "state_keys"] : contains(keys(var.config), k)])
-    error_message = "config must set repo_name and state_keys."
+    condition     = !can(keys(var.config)) ? true : alltrue([for k in keys(local.config_required) : contains(keys(var.config), k)])
+    error_message = "config must set ${join(" and ", keys(local.config_required))}."
   }
 
   validation {
-    condition = !can(keys(var.config)) ? true : alltrue(concat(
-      [for k in ["repo_name", "apply_environment"] : !contains(keys(var.config), k) || try(var.config[k] != null && can(tostring(var.config[k])), false)],
-      [for k in ["plan_environment"] : !contains(keys(var.config), k) || try(var.config[k] == null || can(tostring(var.config[k])), false)],
-      [for k in ["state_keys", "plan_refs", "apply_refs", "plan_workflows", "apply_workflows"] : !contains(keys(var.config), k) || try(var.config[k] != null && can(tolist(var.config[k])), false)],
-    ))
-    error_message = "config types: repo_name and apply_environment are non-null strings, plan_environment is a string or null, and state_keys, plan_refs, apply_refs, plan_workflows and apply_workflows are lists of strings."
+    condition = !can(keys(var.config)) ? true : alltrue([
+      for k, kind in local.config_key_kinds : !contains(keys(var.config), k) || try(
+        kind == "nullable_string" ? (var.config[k] == null || can(tostring(var.config[k]))) :
+        kind == "string" ? (var.config[k] != null && can(tostring(var.config[k]))) :
+        (var.config[k] != null && can(tolist(var.config[k]))),
+        false,
+      )
+    ])
+    error_message = "config types: ${join(", ", [for k in sort(keys(local.config_key_kinds)) : "${k} must be ${local.config_key_kinds[k] == "list" ? "a list of strings" : local.config_key_kinds[k] == "string" ? "a non-null string" : "a string or null"}"])}."
   }
 }
 

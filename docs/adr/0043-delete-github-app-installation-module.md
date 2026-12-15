@@ -1,4 +1,4 @@
-# ADR-0040: Delete the uncalled `github-app-installation` module
+# ADR-0043: Delete the uncalled `github-app-installation` module
 
 **Status:** Accepted — supersedes 0022
 **Date:** 2026-12-15
