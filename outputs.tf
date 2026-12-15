@@ -1,10 +1,5 @@
-output "servicenow_sdk_for_go_url" {
-  description = "URL of the servicenow-sdk-for-go repository."
-  value       = module.servicenow_sdk_for_go.html_url
-}
-
 output "ci_role_arns" {
-  description = "Plan (read-only) and apply (read-write) AWS IAM role ARNs per repo whose module sets `ci` (repositories.tf), e.g. ci_role_arns[\"gitops\"].plan / .apply. Same shape as before ADR-0040; add a repo here when it gains `ci`. Set as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN Actions variables."
+  description = "Plan (read-only) and apply (read-write) AWS IAM role ARNs per repo whose module sets `ci` (repositories.tf), e.g. ci_role_arns[\"gitops\"].plan / .apply. Same shape as before ADR-0042; add a repo here when it gains `ci`. Set as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN Actions variables."
   value = {
     gitops = module.gitops.ci_role_arns
   }

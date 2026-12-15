@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if infra-terraform's own OIDC role-pair trust disagrees with its workflows.
 
-ADR-0042: trust-root.tf (module infra_terraform_roles) states only the required
+ADR-0044: trust-root.tf (module infra_terraform_roles) states only the required
 tf-iams config keys, so the trust facts come from `config_defaults` in
 modules/aws/tf-iams/main.tf unless trust-root.tf overrides them. Those facts
 restate what the workflows declare, and a mismatch fails only at runtime with
@@ -145,7 +145,7 @@ def main(argv):
     found = problems(cfg, defaults, wf)
     if found:
         for p in found:
-            print(f"::error::OIDC trust contract (ADR-0042): {p}", file=sys.stderr)
+            print(f"::error::OIDC trust contract (ADR-0044): {p}", file=sys.stderr)
         return 1
     print("ok: apply_environment, plan_environment and plan_refs match terraform-apply.yml")
     return 0

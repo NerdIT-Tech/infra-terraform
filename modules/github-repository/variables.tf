@@ -148,7 +148,7 @@ variable "policy" {
 
 variable "ci" {
   description = <<-EOT
-    Optional AWS plan/apply IAM role pair for this repository (ADR-0040).
+    Optional AWS plan/apply IAM role pair for this repository (ADR-0042).
     Null (default) creates nothing. When set, the module calls
     modules/aws/tf-iams with repo_name taken from this module's own `name`.
       github_owner      GitHub organization that owns the repository.

@@ -133,7 +133,7 @@ resource "github_branch_protection" "default" {
   }
 }
 
-# Optional AWS CI role pair for this repo (ADR-0040). The repo's identity
+# Optional AWS CI role pair for this repo (ADR-0042). The repo's identity
 # comes from github_repository.this.name, never from the caller, so a role
 # pair cannot be minted for a repo this module does not manage (ADR-0030).
 # count-guarded: repos without `ci` plan with no diff.
