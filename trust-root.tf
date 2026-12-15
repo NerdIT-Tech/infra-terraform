@@ -147,29 +147,33 @@ module "infra_terraform_roles" {
   }
 }
 
-# State-only moves. Every address below goes straight to its FINAL address
-# inside the module (aws_iam_role.this[...], aws_iam_role_policy.state_access
-# [...], aws_iam_role_policy.extra[...]), skipping the pre-ADR-0032
-# addresses, so there is no chain through the module's own `moved` blocks to
-# get wrong (ADR-0033). Keep them until the hand-apply has happened.
+# State-only moves. The four role/state-policy moves target the module's
+# pre-ADR-0032 addresses (aws_iam_role.plan, aws_iam_role_policy.plan_state_access,
+# and the `apply` equivalents), NOT the final `this[...]`/`state_access[...]`
+# addresses: the module's own `moved` blocks apply to every instance of it,
+# including infra_terraform_roles, and already move those to the final
+# addresses. Targeting the final address here too gives one destination two
+# sources, and plan fails with "Ambiguous move statements" (ADR-0033). The
+# `extra[...]` policies are new in the module, so they go straight to the
+# final address. Keep these until the hand-apply has happened.
 moved {
   from = aws_iam_role.infra_terraform_plan
-  to   = module.infra_terraform_roles.aws_iam_role.this["plan"]
+  to   = module.infra_terraform_roles.aws_iam_role.plan
 }
 
 moved {
   from = aws_iam_role_policy.infra_terraform_plan_state_access
-  to   = module.infra_terraform_roles.aws_iam_role_policy.state_access["plan"]
+  to   = module.infra_terraform_roles.aws_iam_role_policy.plan_state_access
 }
 
 moved {
   from = aws_iam_role.infra_terraform_apply
-  to   = module.infra_terraform_roles.aws_iam_role.this["apply"]
+  to   = module.infra_terraform_roles.aws_iam_role.apply
 }
 
 moved {
   from = aws_iam_role_policy.infra_terraform_apply_state_access
-  to   = module.infra_terraform_roles.aws_iam_role_policy.state_access["apply"]
+  to   = module.infra_terraform_roles.aws_iam_role_policy.apply_state_access
 }
 
 moved {

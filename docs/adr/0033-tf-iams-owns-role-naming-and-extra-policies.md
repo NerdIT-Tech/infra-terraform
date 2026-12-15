@@ -41,11 +41,16 @@ addresses, which ADR-0032 renamed inside the module.
    `${repo_name}-plan` and the account id, which restates the convention a
    second time and needs a test to prove it equals the real ARN. The globs
    output depends only on constants, so it adds no edge to a resource.
-5. Stale root `moved` blocks: repointed straight to the final addresses
-   (`aws_iam_role.this["plan"]`, `aws_iam_role_policy.state_access["plan"]`,
-   and the `apply` equivalents), not through the module's own
-   pre-ADR-0032 `moved` blocks. The module's blocks stay for other
-   consumers (`ci_roles`).
+5. Stale root `moved` blocks: the four role and state-policy moves target the
+   module's pre-ADR-0032 addresses (`aws_iam_role.plan`,
+   `aws_iam_role_policy.plan_state_access`, and the `apply` equivalents) and
+   chain through the module's own `moved` blocks to the final addresses. The
+   first attempt pointed them straight at the final addresses, on the theory
+   that this avoided a chain. It fails: the module's blocks apply to every
+   module instance, `infra_terraform_roles` included, so Terraform sees two
+   sources for one destination and `plan` stops with "Ambiguous move
+   statements". Only the new `extra[...]` policies, which have no module-side
+   move, go straight to their final address.
 
 `plan_role_arn`, `apply_role_arn`, `plan_role_name` and `apply_role_name`
 stay: the ARNs are used by the root `outputs.tf`, and the names are pinned
