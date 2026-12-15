@@ -37,4 +37,5 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted |
 | [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015 |
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
+| [0027](0027-own-ci-roles-via-tf-iams.md) | infra-terraform's own CI role pair uses `modules/aws/tf-iams` | Accepted — amends 0019, 0026 |
 | [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009 |

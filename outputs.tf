@@ -21,7 +21,7 @@ output "state_bucket" {
 output "infra_terraform_role_arns" {
   description = "infra-terraform's own plan (read-only) and apply (read-write) role ARNs. Set as TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN in this repo's Actions variables. Every other repo's role ARNs are in ci_role_arns."
   value = {
-    plan  = aws_iam_role.infra_terraform_plan.arn
-    apply = aws_iam_role.infra_terraform_apply.arn
+    plan  = module.infra_terraform_roles.plan_role_arn
+    apply = module.infra_terraform_roles.apply_role_arn
   }
 }
