@@ -78,10 +78,11 @@ jobs:
           info="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --json state,isCrossRepository,headRefOid --jq '[.state,.isCrossRepository,.headRefOid]|@tsv')"
           read -r state cross sha <<<"${info}"
-          # Keep this pattern in sync with the `tf-changed` filters in
-          # terraform-pr.yml and the `paths:` in terraform-apply.yml (ADR-0035).
+          # Must match .github/terraform-changed-filter.yml (ADR-0037). That
+          # file can't be read here (this workflow never checks out code), and
+          # check-terraform-paths.py does not cover this copy, so change both.
           tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename' \
-            | grep -cE '\.tf$|^\.terraform\.lock\.hcl$|^\.tflint\.hcl$' || true)"
+            | grep -cE '\.tf$|^\.terraform\.lock\.hcl$|^\.tflint\.hcl$|^\.github/workflows/terraform-apply\.yml$' || true)"
           reasons=()
           [ "${state}" = "OPEN" ] || reasons+=("this PR is not open")
           [ "${cross}" = "false" ] || reasons+=("fork PRs cannot plan (no OIDC access)")

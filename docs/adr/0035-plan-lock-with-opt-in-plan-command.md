@@ -1,6 +1,6 @@
 # ADR-0035: One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock
 
-**Status:** Accepted — amends 0024, 0005; extends 0004
+**Status:** Accepted — amends 0024, 0005, 0037; extends 0004
 **Date:** 2026-12-15
 
 ## Context
@@ -28,7 +28,7 @@ so two PRs racing for it can't both win. The logic is the
 and pinned on its own.
 
 - **Scope:** only PRs whose diff touches Terraform files (the existing
-  `tf-changed` filter). Every other PR still runs `Plan` as a green no-op, so
+  `tf-changed` filter, defined once in `.github/terraform-changed-filter.yml`, ADR-0037). Every other PR still runs `Plan` as a green no-op, so
   ADR-0024's guarantee that the required check always reports holds.
 - **Opt-in:** a terraform-changing PR does not plan on push. It comments
   `/plan` (write access required). Before that, `Plan` **fails** with
@@ -78,9 +78,13 @@ and pinned on its own.
   "Could not check the plan lock" and fails.
 - **Sticky comment:** the explanation is posted under ADR-0005's sticky header,
   and the real plan replaces it later. See the amendment note in ADR-0005.
-- **Terraform files:** the filter is `**.tf`, `.terraform.lock.hcl` and
-  `.tflint.hcl`. All three also trigger `terraform-apply.yml`, because an apply
-  run is what releases a merged PR's lock.
+- **Terraform files:** the predicate is ADR-0037's
+  `.github/terraform-changed-filter.yml`. Every file in it must also trigger
+  `terraform-apply.yml`, because an apply run is what releases a merged PR's
+  lock. ADR-0037 kept `.tflint.hcl` out of the apply paths; this ADR **amends**
+  that and adds it, since otherwise a lint-config-only PR would take a lock
+  that nothing releases. The cost is one apply with no changes on those rare
+  merges.
 
 ### Rollout
 
@@ -157,8 +161,8 @@ a `/plan` command that only exists on `main` once merged. Ship it in order:
   the rollout in step 1.
 - A forced release from `workflow_dispatch` has no `pr-number`; the action must
   accept `force: true` without one. Verify it before the rollout in step 1.
-- The Terraform-file filter exists in four places (two `paths-filter` steps and
-  the `/plan` precheck grep in the workflows, plus `paths:` in
-  `terraform-apply.yml`). Each carries a sync note; change them together.
+- `terraform-plan-command.yml` carries a copy of the predicate as a `grep`,
+  because it never checks out code. `check-terraform-paths.py` (ADR-0037) does
+  not cover it, so change the filter file and that grep together.
 - The `terraform-state` concurrency group stays. Blocked PRs now fail fast,
   so the group no longer hides a stale run behind a queue.

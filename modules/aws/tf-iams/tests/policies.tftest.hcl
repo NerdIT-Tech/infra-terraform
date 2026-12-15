@@ -26,12 +26,14 @@ run "infra_terraform_own_pair_matches_legacy_policies" {
   command = plan
 
   variables {
-    repo_name         = "infra-terraform"
-    state_keys        = ["terraform.tfstate"]
-    plan_refs         = ["main"]
-    apply_refs        = []
-    plan_environment  = null
-    apply_environment = "production"
+    config = {
+      repo_name         = "infra-terraform"
+      state_keys        = ["terraform.tfstate"]
+      plan_refs         = ["main"]
+      apply_refs        = []
+      plan_environment  = null
+      apply_environment = "production"
+    }
   }
 
   assert {
@@ -60,9 +62,11 @@ run "plan_environment_adds_pattern_alongside_pull_request" {
   command = plan
 
   variables {
-    repo_name        = "demo"
-    state_keys       = ["demo/terraform.tfstate"]
-    plan_environment = "staging"
+    config = {
+      repo_name        = "demo"
+      state_keys       = ["demo/terraform.tfstate"]
+      plan_environment = "staging"
+    }
   }
 
   assert {
@@ -79,8 +83,10 @@ run "apply_is_environment_only_by_default_and_state_is_scoped" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["a/terraform.tfstate", "b/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["a/terraform.tfstate", "b/terraform.tfstate"]
+    }
   }
 
   assert {
@@ -97,8 +103,10 @@ run "role_and_policy_names_are_unchanged" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["demo/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["demo/terraform.tfstate"]
+    }
   }
 
   assert {
@@ -123,8 +131,10 @@ run "plan_lock_object_is_granted_to_both_roles_per_state_key" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["a/terraform.tfstate", "b/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["a/terraform.tfstate", "b/terraform.tfstate"]
+    }
   }
 
   assert {
@@ -141,8 +151,10 @@ run "plan_lock_existence_check_is_if_exists_on_exactly_the_state_and_planlock_pr
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["a/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["a/terraform.tfstate"]
+    }
   }
 
   assert {
@@ -158,8 +170,10 @@ run "extra_policies_attach_with_given_names_and_json" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["demo/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["demo/terraform.tfstate"]
+    }
     extra_plan_policies = {
       "read-other" = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"P\",\"Effect\":\"Allow\",\"Action\":\"iam:GetRole\",\"Resource\":\"*\"}]}"
       "shared"     = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
@@ -192,8 +206,10 @@ run "no_extra_policies_by_default" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["demo/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["demo/terraform.tfstate"]
+    }
   }
 
   assert {
@@ -206,8 +222,10 @@ run "role_name_globs_follow_the_naming_convention" {
   command = plan
 
   variables {
-    repo_name  = "demo"
-    state_keys = ["demo/terraform.tfstate"]
+    config = {
+      repo_name  = "demo"
+      state_keys = ["demo/terraform.tfstate"]
+    }
   }
 
   assert {
