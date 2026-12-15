@@ -83,7 +83,7 @@ variable "vulnerability_alerts" {
 }
 
 variable "default_branch" {
-  description = "Name of the default branch, also used as the branch protection pattern."
+  description = "Name of the default branch, used as the ruleset's name (the ruleset targets ~DEFAULT_BRANCH)."
   type        = string
   default     = "main"
 }

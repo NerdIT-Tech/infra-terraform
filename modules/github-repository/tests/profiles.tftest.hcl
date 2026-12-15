@@ -27,11 +27,11 @@ run "standard_is_default" {
 
   assert {
     condition = (
-      length(github_branch_protection.default) == 1 &&
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 1 &&
-      length(github_branch_protection.default[0].required_status_checks) == 0
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 1 &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks) == 0
     )
-    error_message = "standard profile branch protection changed"
+    error_message = "standard profile default-branch ruleset changed"
   }
 }
 
@@ -56,8 +56,8 @@ run "adopted_legacy" {
   }
 
   assert {
-    condition     = length(github_branch_protection.default) == 0
-    error_message = "adopted_legacy must not enable branch protection"
+    condition     = length(github_repository_ruleset.default) == 0
+    error_message = "adopted_legacy must not enable default-branch ruleset"
   }
 }
 
@@ -81,11 +81,11 @@ run "terraform_iac" {
 
   assert {
     condition = (
-      length(github_branch_protection.default) == 1 &&
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 0 &&
-      toset(github_branch_protection.default[0].required_status_checks[0].contexts) == toset(["Plan", "Lint PR title"])
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint PR title"])
     )
-    error_message = "terraform_iac branch protection changed"
+    error_message = "terraform_iac default-branch ruleset changed"
   }
 }
 
@@ -130,7 +130,7 @@ run "override_on_terraform_iac" {
     condition = (
       github_repository.this.has_projects == true &&
       github_repository.this.allow_merge_commit == true &&
-      length(github_branch_protection.default) == 1
+      length(github_repository_ruleset.default) == 1
     )
     error_message = "override on terraform_iac mis-resolved"
   }
@@ -146,7 +146,7 @@ run "override_can_disable_protection" {
   }
 
   assert {
-    condition     = length(github_branch_protection.default) == 0
+    condition     = length(github_repository_ruleset.default) == 0
     error_message = "enable_branch_protection = false must beat the standard profile"
   }
 }
@@ -184,8 +184,8 @@ run "policy_review_count_and_checks_override" {
 
   assert {
     condition = (
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 0 &&
-      toset(github_branch_protection.default[0].required_status_checks[0].contexts) == toset(["Plan"])
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan"])
     )
     error_message = "policy review count / status checks must override the profile"
   }
@@ -282,4 +282,34 @@ run "ci_config_must_not_set_repo_name" {
   }
 
   expect_failures = [var.ci]
+}
+
+# Ruleset details (ADR-0045): protects the default branch, active, blocks
+# deletion and force-push, lets org admins bypass unless enforce_admins.
+run "ruleset_protects_default_branch" {
+  command = plan
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].target == "branch" &&
+      github_repository_ruleset.default[0].enforcement == "active" &&
+      github_repository_ruleset.default[0].rules[0].deletion == true &&
+      github_repository_ruleset.default[0].rules[0].non_fast_forward == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "ruleset must be active, block deletion and force-push, and let org admins bypass by default"
+  }
+}
+
+run "enforce_admins_removes_bypass" {
+  command = plan
+
+  variables {
+    enforce_admins = true
+  }
+
+  assert {
+    condition     = length(github_repository_ruleset.default[0].bypass_actors) == 0
+    error_message = "enforce_admins = true must leave the ruleset with no bypass actors"
+  }
 }
