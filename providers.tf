@@ -12,5 +12,5 @@ provider "github" {
 # backend (see README.md#state) -- not hardcoded here, same reasoning as
 # the backend "s3" {} block below. Used by modules/aws/tf-iams/
 # (ADR-0019/ADR-0020) to create every Terraform-consuming repo's IAM role
-# pair except infra-terraform's own, which stays in bootstrap/.
+# pair except infra-terraform's own, which is in trust-root.tf (ADR-0026).
 provider "aws" {}
