@@ -46,3 +46,5 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0033](0033-tf-iams-owns-role-naming-and-extra-policies.md) | tf-iams attaches extra policies and owns the role-name convention | Accepted — extends 0027, 0028, 0032 |
 | [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
 | [0036](0036-tf-iams-typed-inputs.md) | tf-iams takes one `config` object with module-owned defaults | Accepted — extends 0031, 0032, 0033 |
+| [0037](0037-single-terraform-changed-predicate.md) | "Terraform-changing PR" is defined once and checked against the apply paths | Accepted — extends 0015, 0024 |
+| [0039](0039-terraform-workflow-session-setup.md) | Workflow session setup stays per job; required check names are tested against job names | Accepted — extends 0010, 0029 |
