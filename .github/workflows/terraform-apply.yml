@@ -121,6 +121,7 @@ jobs:
       contents: read
       actions: write
       id-token: write
+      pull-requests: read
     env:
       GITHUB_APP_ID: ${{ vars.TF_GITHUB_APP_ID }}
       GITHUB_APP_INSTALLATION_ID: ${{ vars.TF_GITHUB_APP_INSTALLATION_ID }}
@@ -144,6 +145,15 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ env.TF_PLAN_FILE }}
+
+      # Same gate as the PR plan (ADR-0046), run on the exact file about to be
+      # applied. A direct push or workflow_dispatch has no PR, so it can never
+      # opt in to a repository delete.
+      - name: Block unapproved repository destroys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.plan.outputs.pr-number }}
+        run: terraform show -json "${{ env.TF_PLAN_FILE }}" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
 
       - name: terraform apply
         run: terraform apply -input=false -auto-approve ${{ env.TF_PLAN_FILE }}

@@ -110,6 +110,18 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      # A removed or renamed module block bypasses prevent_destroy and plans a
+      # repository delete (ADR-0046). Fail the required Plan check unless the
+      # PR carries the allow-destroy label. Before the artifact upload so a
+      # blocked plan is never saved for apply.
+      - name: Block unapproved repository destroys
+        if: steps.plan.outputs.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_FILE: ${{ steps.plan.outputs.out-file }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: terraform show -json "$PLAN_FILE" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
+
       # Saved so a merge of this PR can apply exactly what was reviewed
       # here instead of re-planning after merge (see terraform-apply.yml).
       - name: Upload plan artifact
