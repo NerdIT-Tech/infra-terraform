@@ -33,7 +33,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0019](0019-move-per-repo-ci-roles-out-of-bootstrap.md) | Move per-repo CI IAM role generation out of bootstrap/, into the main repo | Accepted — supersedes 0010, amends 0017; amended by 0020; own role pair moved to state-backend.tf by 0026 |
 | [0020](0020-modularize-ci-roles.md) | Modularize per-repo CI IAM role generation into `modules/aws/tf-iams` | Accepted — amends 0019 |
 | [0021](0021-migrate-plan-apply-actions-to-shared-repo.md) | Migrate `terraform-pr.yml`/`terraform-apply.yml`'s composite actions to NerdIT-Tech/.github | Accepted |
-| [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Accepted |
+| [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Superseded by 0040 |
 | [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted |
 | [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015 |
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
@@ -48,3 +48,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0036](0036-tf-iams-typed-inputs.md) | tf-iams takes one `config` object with module-owned defaults | Accepted — extends 0031, 0032, 0033 |
 | [0037](0037-single-terraform-changed-predicate.md) | "Terraform-changing PR" is defined once and checked against the apply paths | Accepted — extends 0015, 0024 |
 | [0039](0039-terraform-workflow-session-setup.md) | Workflow session setup stays per job; required check names are tested against job names | Accepted — extends 0010, 0029 |
+| [0040](0040-delete-github-app-installation-module.md) | Delete the uncalled `github-app-installation` module | Accepted — supersedes 0022 |
