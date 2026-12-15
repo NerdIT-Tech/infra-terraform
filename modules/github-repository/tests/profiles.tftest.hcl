@@ -313,3 +313,118 @@ run "enforce_admins_removes_bypass" {
     error_message = "enforce_admins = true must leave the ruleset with no bypass actors"
   }
 }
+
+# Environments and variables (ADR-0045) default to none.
+run "environments_and_variables_default_to_none" {
+  command = plan
+
+  assert {
+    condition     = length(github_repository_environment.this) == 0 && length(github_actions_variable.this) == 0
+    error_message = "no environments or variables unless the caller supplies them"
+  }
+}
+
+run "environments_created_from_input" {
+  command = plan
+
+  variables {
+    environments = {
+      production = {}
+      github-pages = {
+        deployment_branches = { patterns = ["main", "gh-pages"] }
+      }
+      approved = {
+        prevent_self_review = true
+        reviewer_users      = [64753032]
+        deployment_branches = { protected_branches = true }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      toset(keys(github_repository_environment.this)) == toset(["production", "github-pages", "approved"]) &&
+      length(github_repository_environment.this["production"].deployment_branch_policy) == 0 &&
+      github_repository_environment.this["github-pages"].deployment_branch_policy[0].custom_branch_policies == true &&
+      github_repository_environment.this["approved"].deployment_branch_policy[0].protected_branches == true &&
+      github_repository_environment.this["approved"].prevent_self_review == true &&
+      length(github_repository_environment.this["approved"].reviewers) == 1
+    )
+    error_message = "environments must be created from the map with their reviewers and branch policy"
+  }
+
+  assert {
+    condition     = toset(keys(github_repository_environment_deployment_policy.this)) == toset(["github-pages/main", "github-pages/gh-pages"])
+    error_message = "one deployment policy per custom branch pattern"
+  }
+}
+
+run "environment_needs_exactly_one_branch_rule" {
+  command = plan
+
+  variables {
+    environments = {
+      bad = { deployment_branches = {} }
+    }
+  }
+
+  expect_failures = [var.environments]
+}
+
+run "actions_variables_created_from_input" {
+  command = plan
+
+  variables {
+    actions_variables = { AWS_REGION = "us-east-1" }
+  }
+
+  assert {
+    condition     = github_actions_variable.this["AWS_REGION"].value == "us-east-1" && length(github_actions_variable.this) == 1
+    error_message = "actions_variables must become repository variables"
+  }
+}
+
+run "invalid_variable_name_rejected" {
+  command = plan
+
+  variables {
+    actions_variables = { "1BAD" = "x" }
+  }
+
+  expect_failures = [var.actions_variables]
+}
+
+run "role_arn_variables_derived_from_ci" {
+  command = plan
+
+  variables {
+    actions_variables = { AWS_REGION = "us-east-1" }
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config            = { state_keys = ["t/terraform.tfstate"] }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(github_actions_variable.this)) == toset(["AWS_REGION", "TF_AWS_PLAN_ROLE_ARN", "TF_AWS_APPLY_ROLE_ARN"])
+    error_message = "role ARN variables must be created alongside the user's, from the ci role pair"
+  }
+}
+
+run "role_arn_variable_collision_rejected" {
+  command = plan
+
+  variables {
+    actions_variables = { TF_AWS_PLAN_ROLE_ARN = "arn:aws:iam::1:role/x" }
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config            = { state_keys = ["t/terraform.tfstate"] }
+    }
+  }
+
+  expect_failures = [var.actions_variables]
+}

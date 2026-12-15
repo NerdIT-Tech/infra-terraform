@@ -174,3 +174,66 @@ variable "ci" {
     error_message = "ci.config must be an object and must not set repo_name; the module supplies it from its own name."
   }
 }
+
+variable "environments" {
+  description = <<-EOT
+    Deployment environments, keyed by environment name (ADR-0045). Default none.
+      wait_timer          minutes to wait before a deployment proceeds (0-43200)
+      prevent_self_review block the deployer from approving their own run
+      reviewer_users      numeric GitHub user IDs who must approve (max 6 across users and teams)
+      reviewer_teams      numeric team IDs who must approve
+      deployment_branches null = any branch. Otherwise protected_branches = true
+                          limits to protected branches, or a non-empty `patterns`
+                          list limits to those branch name patterns. Exactly one.
+  EOT
+  type = map(object({
+    wait_timer          = optional(number, 0)
+    prevent_self_review = optional(bool, false)
+    reviewer_users      = optional(list(number), [])
+    reviewer_teams      = optional(list(number), [])
+    deployment_branches = optional(object({
+      protected_branches = optional(bool, false)
+      patterns           = optional(list(string), [])
+    }))
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name, e in var.environments : trimspace(name) != "" && e.wait_timer >= 0 && e.wait_timer <= 43200])
+    error_message = "environment names must be non-empty and wait_timer must be 0 to 43200 minutes."
+  }
+
+  validation {
+    condition     = alltrue([for name, e in var.environments : length(e.reviewer_users) + length(e.reviewer_teams) <= 6])
+    error_message = "an environment accepts at most 6 reviewers (users and teams combined)."
+  }
+
+  validation {
+    condition = alltrue([
+      for name, e in var.environments :
+      e.deployment_branches == null ? true : (e.deployment_branches.protected_branches != (length(e.deployment_branches.patterns) > 0))
+    ])
+    error_message = "deployment_branches must set exactly one of protected_branches = true or a non-empty patterns list."
+  }
+}
+
+variable "actions_variables" {
+  description = <<-EOT
+    Repository Actions variables, name => value (ADR-0045). Default none. Not for
+    secrets: values are stored in state and visible in plans. When `ci` is set,
+    TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from the role pair
+    and must not be set here.
+  EOT
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.actions_variables) : can(regex("^[A-Za-z_][A-Za-z0-9_]*$", k)) && !startswith(upper(k), "GITHUB_")])
+    error_message = "variable names may use letters, digits and underscores, must not start with a digit, and must not start with GITHUB_."
+  }
+
+  validation {
+    condition     = var.ci == null ? true : length(setintersection(keys(var.actions_variables), ["TF_AWS_PLAN_ROLE_ARN", "TF_AWS_APPLY_ROLE_ARN"])) == 0
+    error_message = "TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from `ci`; remove them from actions_variables."
+  }
+}

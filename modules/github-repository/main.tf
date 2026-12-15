@@ -168,6 +168,67 @@ resource "github_repository_ruleset" "default" {
   }
 }
 
+# Environments (ADR-0045). Keyed by environment name; none by default.
+resource "github_repository_environment" "this" {
+  for_each = var.environments
+
+  repository          = github_repository.this.name
+  environment         = each.key
+  wait_timer          = each.value.wait_timer
+  prevent_self_review = each.value.prevent_self_review
+
+  dynamic "reviewers" {
+    for_each = length(each.value.reviewer_users) + length(each.value.reviewer_teams) > 0 ? [1] : []
+
+    content {
+      users = each.value.reviewer_users
+      teams = each.value.reviewer_teams
+    }
+  }
+
+  dynamic "deployment_branch_policy" {
+    for_each = each.value.deployment_branches == null ? [] : [each.value.deployment_branches]
+
+    content {
+      protected_branches     = deployment_branch_policy.value.protected_branches
+      custom_branch_policies = length(deployment_branch_policy.value.patterns) > 0
+    }
+  }
+}
+
+locals {
+  environment_branch_patterns = merge([
+    for env, cfg in var.environments : {
+      for p in(cfg.deployment_branches == null ? [] : cfg.deployment_branches.patterns) : "${env}/${p}" => { environment = env, pattern = p }
+    }
+  ]...)
+
+  # The CI role ARNs the plan/apply workflows read (ADR-0042). Derived, so
+  # they cannot be mistyped or go stale; var.actions_variables may not set them.
+  ci_variables = var.ci == null ? {} : {
+    TF_AWS_PLAN_ROLE_ARN  = module.ci[0].plan_role_arn
+    TF_AWS_APPLY_ROLE_ARN = module.ci[0].apply_role_arn
+  }
+
+  actions_variables = merge(var.actions_variables, local.ci_variables)
+}
+
+resource "github_repository_environment_deployment_policy" "this" {
+  for_each = local.environment_branch_patterns
+
+  repository     = github_repository.this.name
+  environment    = github_repository_environment.this[each.value.environment].environment
+  branch_pattern = each.value.pattern
+}
+
+resource "github_actions_variable" "this" {
+  for_each = local.actions_variables
+
+  repository    = github_repository.this.name
+  variable_name = each.key
+  value         = each.value
+}
+
 # Optional AWS CI role pair for this repo (ADR-0042). The repo's identity
 # comes from github_repository.this.name, never from the caller, so a role
 # pair cannot be minted for a repo this module does not manage (ADR-0030).
