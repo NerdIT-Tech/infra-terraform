@@ -133,6 +133,24 @@ resource "aws_iam_role_policy" "state_access" {
   policy = data.aws_iam_policy_document.state_access[each.key].json
 }
 
+# Caller-supplied extra inline policies (ADR-0033). Keys are
+# "<kind>/<policy name>", so a name may repeat across kinds. The address is
+# part of state: renaming a policy replaces the IAM object.
+locals {
+  extra_policies = merge(
+    { for name, doc in var.extra_plan_policies : "plan/${name}" => { kind = "plan", name = name, policy = doc } },
+    { for name, doc in var.extra_apply_policies : "apply/${name}" => { kind = "apply", name = name, policy = doc } },
+  )
+}
+
+resource "aws_iam_role_policy" "extra" {
+  for_each = local.extra_policies
+
+  name   = each.value.name
+  role   = aws_iam_role.this[each.value.kind].id
+  policy = each.value.policy
+}
+
 # State-only moves from the pre-ADR-0032 addresses. Data sources have no
 # state worth moving. Keep these until every consumer's state (including the
 # hand-applied infra_terraform_roles) has applied them.

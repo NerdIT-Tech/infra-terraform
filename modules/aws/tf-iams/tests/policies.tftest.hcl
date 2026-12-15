@@ -118,3 +118,69 @@ run "role_and_policy_names_are_unchanged" {
     error_message = "State-access statement sids and order must be preserved."
   }
 }
+
+run "extra_policies_attach_with_given_names_and_json" {
+  command = plan
+
+  variables {
+    repo_name  = "demo"
+    state_keys = ["demo/terraform.tfstate"]
+    extra_plan_policies = {
+      "read-other" = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"P\",\"Effect\":\"Allow\",\"Action\":\"iam:GetRole\",\"Resource\":\"*\"}]}"
+      "shared"     = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+    extra_apply_policies = {
+      "manage-other" = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"A\",\"Effect\":\"Deny\",\"Action\":\"iam:DeleteRole\",\"Resource\":\"*\"}]}"
+      "shared"       = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+
+  assert {
+    condition     = toset(keys(aws_iam_role_policy.extra)) == toset(["plan/read-other", "plan/shared", "apply/manage-other", "apply/shared"])
+    error_message = "Extra policies must be keyed <kind>/<name>, one per kind even when names repeat."
+  }
+  assert {
+    condition     = aws_iam_role_policy.extra["plan/read-other"].name == "read-other" && aws_iam_role_policy.extra["apply/manage-other"].name == "manage-other"
+    error_message = "Extra policies must keep the given names."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.extra["apply/manage-other"].policy).Statement[0].Sid == "A" && jsondecode(aws_iam_role_policy.extra["plan/read-other"].policy).Statement[0].Action == "iam:GetRole"
+    error_message = "Extra policy JSON must be attached as given."
+  }
+  assert {
+    condition     = aws_iam_role_policy.state_access["plan"].name == "terraform-state-read"
+    error_message = "State-access policies must be unaffected by extra policies."
+  }
+}
+
+run "no_extra_policies_by_default" {
+  command = plan
+
+  variables {
+    repo_name  = "demo"
+    state_keys = ["demo/terraform.tfstate"]
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.extra) == 0
+    error_message = "Without extra_*_policies no extra policy may exist (ci_roles must see no change)."
+  }
+}
+
+run "role_name_globs_follow_the_naming_convention" {
+  command = plan
+
+  variables {
+    repo_name  = "demo"
+    state_keys = ["demo/terraform.tfstate"]
+  }
+
+  assert {
+    condition     = output.role_name_globs == ["*-plan", "*-apply"]
+    error_message = "role_name_globs must be plan then apply (policy JSON order depends on it)."
+  }
+  assert {
+    condition     = alltrue([for i, k in ["plan", "apply"] : endswith(aws_iam_role.this[k].name, trimprefix(output.role_name_globs[i], "*"))])
+    error_message = "Every real role name must match its glob."
+  }
+}
