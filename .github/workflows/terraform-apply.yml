@@ -6,6 +6,9 @@ on:
     paths:
       - "**.tf"
       - ".terraform.lock.hcl"
+      # terraform-pr.yml treats this as a Terraform change, so such a PR takes
+      # the plan lock; an apply run is what releases it (ADR-0035).
+      - ".tflint.hcl"
       - ".github/workflows/terraform-apply.yml"
   workflow_dispatch: {}
 
@@ -145,6 +148,21 @@ jobs:
 
       - name: terraform apply
         run: terraform apply -input=false -auto-approve ${{ env.TF_PLAN_FILE }}
+
+      # Success-only on purpose (ADR-0035): a failed or rejected apply leaves
+      # main and live state diverged, so the merged PR keeps the plan lock
+      # until a later successful apply or a `/unlock`. A merge releases only
+      # its own PR's lock; a manual dispatch apply of main releases whoever's.
+      # A direct push has neither, so there's nothing to release.
+      - name: Release PR plan lock
+        if: needs.plan.outputs.pr-number != '' || github.event_name == 'workflow_dispatch'
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        with:
+          op: release
+          pr-number: ${{ needs.plan.outputs.pr-number }}
+          force: ${{ github.event_name == 'workflow_dispatch' }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
 
   # The PR's sticky plan comment (from terraform-pr.yml) has now been
   # applied and is no longer useful — remove it rather than leave stale

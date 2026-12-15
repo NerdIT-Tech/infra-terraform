@@ -1,6 +1,6 @@
 # ADR-0024: `terraform-pr.yml` runs on every PR so the required `Plan` check always reports
 
-**Status:** Accepted — supersedes the path-filter mechanism of 0015
+**Status:** Accepted — supersedes the path-filter mechanism of 0015; amended by 0035
 **Date:** 2026-09-03
 
 ## Context

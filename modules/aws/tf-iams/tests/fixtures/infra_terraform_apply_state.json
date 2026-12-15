@@ -30,6 +30,30 @@
         "s3:DeleteObject"
       ],
       "Resource": "arn:aws:s3:::state-bucket/terraform.tfstate.tflock"
+    },
+    {
+      "Sid": "PlanLockFile",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::state-bucket/terraform.tfstate.planlock"
+    },
+    {
+      "Sid": "PlanLockExistenceCheck",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::state-bucket",
+      "Condition": {
+        "StringEqualsIfExists": {
+          "s3:prefix": [
+            "terraform.tfstate",
+            "terraform.tfstate.planlock"
+          ]
+        }
+      }
     }
   ]
 }

@@ -89,9 +89,10 @@ jobs:
               - ".terraform.lock.hcl"
               - ".tflint.hcl"
 
-      # Read-only role (state-backend.tf's `infra-terraform-plan` role): can read state and
-      # take/release the lock, but has no S3 write permission at all -- a PR
-      # plan can't corrupt state no matter what it plans (ADR-0010).
+      # Read-only role (trust-root.tf's `infra-terraform-plan` role): can read
+      # state and take/release the `.tflock` and `.planlock` objects, but can't
+      # write the state itself -- a PR plan can't corrupt state no matter what
+      # it plans (ADR-0010, ADR-0035).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
         if: steps.tf-changed.outputs.terraform == 'true'
         with:
@@ -100,8 +101,52 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
-      - id: plan
+      # Plan lock (ADR-0035): a terraform-changing PR only plans while it
+      # holds the repo-wide lock, which a `/plan` comment takes
+      # (terraform-plan-command.yml). Without it this job fails the required
+      # `Plan` check with an explanation, instead of planning against state
+      # another PR is about to change. Read-only here: taking the lock is the
+      # command's job, so an unreviewed push can never claim it.
+      - id: lock
         if: steps.tf-changed.outputs.terraform == 'true'
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock@terraform-plan-lock/v1
+        with:
+          op: check
+          pr-number: ${{ github.event.pull_request.number }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Explain why there is no plan
+        id: no-lock
+        if: steps.tf-changed.outputs.terraform == 'true' && steps.lock.outputs.status != 'self'
+        env:
+          LOCK_STATUS: ${{ steps.lock.outputs.status }}
+          HOLDER: ${{ steps.lock.outputs.holder }}
+          HOLDER_ACTOR: ${{ steps.lock.outputs.holder-actor }}
+        run: |
+          if [ "${LOCK_STATUS}" = "other" ]; then
+            msg="**No plan: locked by #${HOLDER}** (@${HOLDER_ACTOR}). Only one Terraform-changing PR plans at a time. Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
+          else
+            msg="**No plan yet.** Comment \`/plan\` to take the plan lock and plan this PR."
+          fi
+          echo "message=${msg}" >> "${GITHUB_OUTPUT}"
+          echo "::error::No plan lock for this PR (${LOCK_STATUS}); see the PR comment."
+
+      # Same sticky header as the plan comment (ADR-0005), so the
+      # explanation replaces a stale plan and the real plan later replaces it.
+      - name: Comment why there is no plan
+        if: steps.no-lock.outcome == 'success'
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          header: terraform-plan
+          message: ${{ steps.no-lock.outputs.message }}
+
+      - name: Fail the Plan check without a lock
+        if: steps.no-lock.outcome == 'success'
+        run: exit 1
+
+      - id: plan
+        if: steps.lock.outputs.status == 'self'
         timeout-minutes: 5
         uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v1
 
@@ -111,7 +156,7 @@ jobs:
       # native lock (ADR-0010) -- this only matters for a plan step that was
       # killed by cancellation or the timeout above.
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
-        if: ${{ always() && steps.tf-changed.outputs.terraform == 'true' }}
+        if: ${{ always() && steps.lock.outputs.status == 'self' }}
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -125,3 +170,6 @@ jobs:
           name: tfplan
           path: ${{ steps.plan.outputs.out-file }}
           retention-days: 5
+          # A re-run attempt (`/plan`, ADR-0035) must replace the artifact,
+          # not collide with the one a previous attempt uploaded.
+          overwrite: true

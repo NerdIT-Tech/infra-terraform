@@ -5,6 +5,10 @@
 locals {
   state_object_arns   = [for key in var.state_keys : "${var.state_bucket_arn}/${key}"]
   state_lockfile_arns = [for key in var.state_keys : "${var.state_bucket_arn}/${key}.tflock"]
+  # ADR-0035: the PR plan lock is a second object next to each state key,
+  # separate from terraform's own .tflock so neither can clobber the other.
+  plan_lock_keys = [for key in var.state_keys : "${key}.planlock"]
+  plan_lock_arns = [for key in var.state_keys : "${var.state_bucket_arn}/${key}.planlock"]
 
   repo_sub_prefix = "repo:${var.github_owner}@*/${var.repo_name}@*"
 
@@ -122,6 +126,29 @@ data "aws_iam_policy_document" "state_access" {
     effect    = "Allow"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = local.state_lockfile_arns
+  }
+  statement {
+    sid       = "PlanLockFile"
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = local.plan_lock_arns
+  }
+  # Without s3:ListBucket, S3 answers a read of a *missing* key with 403
+  # AccessDenied instead of 404 NoSuchKey, so the plan-lock action couldn't
+  # tell "no lock" from "no access". StateBucketList's StringEquals on
+  # s3:prefix can't match that request (a bare GetObject carries no prefix),
+  # hence IfExists: it passes when the key is absent and still limits real
+  # list calls to this repo's own prefixes (ADR-0035).
+  statement {
+    sid       = "PlanLockExistenceCheck"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.state_bucket_arn]
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "s3:prefix"
+      values   = concat(var.state_keys, local.plan_lock_keys)
+    }
   }
 }
 

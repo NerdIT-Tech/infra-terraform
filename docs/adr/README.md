@@ -35,7 +35,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0021](0021-migrate-plan-apply-actions-to-shared-repo.md) | Migrate `terraform-pr.yml`/`terraform-apply.yml`'s composite actions to NerdIT-Tech/.github | Accepted |
 | [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Accepted |
 | [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted |
-| [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015 |
+| [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015; amended by 0035 |
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
 | [0027](0027-own-ci-roles-via-tf-iams.md) | infra-terraform's own CI role pair uses `modules/aws/tf-iams` | Accepted — amends 0019, 0026 |
 | [0028](0028-trust-root-file-structure.md) | Hand-applied resources live in `trust-root.tf` | Accepted — amends 0026, 0027 (file name) |
@@ -44,3 +44,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
 | [0034](0034-repo-policy-overrides-as-one-object.md) | Repository policy overrides are one `policy` object variable | Accepted — amends 0029 (variable shape) |
+| [0035](0035-plan-lock-with-opt-in-plan-command.md) | One Terraform-changing PR plans at a time, via an opt-in `/plan` and an S3 plan lock | Accepted — amends 0024; extends 0004 |
