@@ -57,6 +57,10 @@ supports the interactive manifest flow or the web UI, never a plain
 declarative call. What Terraform *can* manage is which repos an
 already-installed App has access to.
 
+> **Not usable from CI today.** The underlying API only accepts a user token,
+> not the App installation token CI uses, so applies fail with a 403. See the
+> update in [ADR-0022](docs/adr/0022-github-app-installation-repo-access.md).
+
 1. Create the App (same shape as [Authentication's one-time
    setup](#one-time-setup) below, but for the new App instead of this
    repo's own): **Settings → Developer settings → GitHub Apps → New GitHub
