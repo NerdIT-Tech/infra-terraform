@@ -48,7 +48,14 @@ teams/permissions/etc. as they're added later.
 Copy the `module "servicenow_sdk_for_go"` block in `repositories.tf`, give it
 a new module name and `name`, and adjust the other arguments. See
 `modules/github-repository/variables.tf` for everything that's configurable
-(visibility, topics, merge settings, branch protection, etc).
+(visibility, topics, merge settings, branch protection, etc). Pick a
+`profile` (`standard` when omitted, `adopted_legacy`, `terraform_iac`) and
+state only what differs from it
+([ADR-0029](docs/adr/0029-repo-module-owns-policy-via-profiles.md)).
+
+If the repo also needs an App installation or CI roles, reference it as
+`module.<name>.name`, never as a string
+([ADR-0030](docs/adr/0030-repo-identity-by-module-output.md)).
 
 ### Adding a managed App installation
 
@@ -72,7 +79,8 @@ already-installed App has access to.
    (`github.com/organizations/NerdIT-Tech/settings/installations/<id>`).
 4. Copy the commented-out example block in `github-app-installations.tf`,
    give it a module name, and set `installation_id` and the full list of
-   `repositories` it should have access to. This list is authoritative —
+   `repositories` it should have access to, as `module.<repo>.name`
+   references. This list is authoritative —
    any repo added to the installation outside Terraform is removed on the
    next apply.
 
@@ -80,8 +88,9 @@ already-installed App has access to.
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Add an entry to `var.ci_repositories` in `variables.tf` (or
-`terraform.tfvars`), keyed by the repo name, with its `state_keys` and,
+this. Add the repo to `local.ci_capable_repos` in `ci-roles.tf`
+(`<key> = module.<repo>.name`), then an entry to `var.ci_repositories` in
+`variables.tf` (or `terraform.tfvars`), keyed the same, with its `state_keys` and,
 optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a

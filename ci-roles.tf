@@ -7,7 +7,9 @@
 # var.ci_repositories entry -- see ADR-0020 for why this moved from an inline
 # for_each block (ADR-0019's original shape) into a module.
 #
-# To add a repo: add an entry to var.ci_repositories (variables.tf), then
+# To add a repo: add its module to repositories.tf, list it in
+# local.ci_capable_repos below, add an entry to var.ci_repositories
+# (variables.tf), then
 # read its plan/apply ARNs from the ci_role_arns output (outputs.tf) and
 # set them as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN
 # Actions variables.
@@ -15,11 +17,20 @@
 # The OIDC provider and state bucket are managed in state-backend.tf (same
 # config and state, ADR-0026), so their ARNs are referenced directly.
 
+# Repositories (from repositories.tf) that may get a CI role pair. A
+# var.ci_repositories key missing here fails the plan with "Invalid index"
+# instead of minting roles for a repo this config doesn't manage (ADR-0030).
+locals {
+  ci_capable_repos = {
+    gitops = module.gitops.name
+  }
+}
+
 module "ci_roles" {
   source   = "./modules/aws/tf-iams"
   for_each = var.ci_repositories
 
-  repo_name         = each.key
+  repo_name         = local.ci_capable_repos[each.key]
   github_owner      = var.github_owner
   oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
   state_bucket_arn  = aws_s3_bucket.terraform_state.arn
