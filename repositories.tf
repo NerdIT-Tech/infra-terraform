@@ -161,7 +161,7 @@ module "gitops" {
     delete_branch_on_merge = true
   }
 
-  # AWS plan/apply role pair (ADR-0040). The OIDC provider and state bucket
+  # AWS plan/apply role pair (ADR-0042). The OIDC provider and state bucket
   # live in trust-root.tf (same state, ADR-0026).
   ci = {
     github_owner      = var.github_owner
@@ -184,7 +184,7 @@ module "gitops" {
   }
 }
 
-# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0040): same
+# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0042): same
 # resources, new address, so the plan must show no create/destroy.
 moved {
   from = module.ci_roles["gitops"]

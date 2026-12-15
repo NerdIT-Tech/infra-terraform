@@ -34,7 +34,7 @@ teams/permissions/etc. as they're added later.
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
   [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
   [ADR-0020](docs/adr/0020-modularize-ci-roles.md), and
-  [ADR-0040](docs/adr/0040-repo-module-owns-ci-identity.md)).
+  [ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
 - `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
@@ -94,7 +94,7 @@ block): `github_owner = var.github_owner`, `oidc_provider_arn`,
 with its `state_keys` and, optionally
 ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)); never set `repo_name`,
 the module supplies it from its own name
-([ADR-0040](docs/adr/0040-repo-module-owns-ci-identity.md)):
+([ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a
   GitHub Actions environment other than `"production"` — see

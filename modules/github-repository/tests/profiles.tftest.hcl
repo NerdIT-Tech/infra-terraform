@@ -223,7 +223,7 @@ run "name_output_matches_input" {
   }
 }
 
-# CI role pair (ADR-0040). tf-iams is exercised offline with a mocked aws
+# CI role pair (ADR-0042). tf-iams is exercised offline with a mocked aws
 # provider; the policy-document mock returns valid JSON for aws_iam_role.
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
