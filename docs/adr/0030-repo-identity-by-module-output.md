@@ -1,6 +1,6 @@
 # ADR-0030: Repository identity is referenced through module outputs, not name strings
 
-**Status:** Accepted — extends 0009, 0020, 0022
+**Status:** Accepted — extends 0009, 0020, 0022; refined by [0031](0031-ci-role-config-is-a-local.md)
 **Date:** 2026-12-15
 
 ## Context
