@@ -28,3 +28,10 @@ import {
   id = "NerdIT-Tech:michaeldcanady"
 }
 
+# The existing, disabled `main` ruleset (ID 19184025). Declared enforcement is
+# "active" and it drops the live merge queue, so this import is NOT a no-op:
+# the plan shows an in-place update, reviewed deliberately in ADR-0045.
+import {
+  to = module.infra_terraform.github_repository_ruleset.default[0]
+  id = "infra-terraform:19184025"
+}

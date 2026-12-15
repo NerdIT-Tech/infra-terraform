@@ -109,26 +109,61 @@ resource "github_repository_pages" "this" {
   build_type = "workflow"
 }
 
-resource "github_branch_protection" "default" {
+# Default-branch protection as a repository ruleset (ADR-0045), replacing
+# classic branch protection. Each profile knob maps one-to-one: review count
+# -> pull_request, status checks -> required_status_checks (strict), enable
+# flag -> count. enforce_admins = false keeps the classic behaviour of letting
+# organization admins bypass.
+resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
 
-  repository_id = github_repository.this.node_id
-  pattern       = var.default_branch
+  repository  = github_repository.this.name
+  name        = var.default_branch
+  target      = "branch"
+  enforcement = "active"
 
-  enforce_admins         = var.enforce_admins
-  require_signed_commits = var.require_signed_commits
-
-  required_pull_request_reviews {
-    required_approving_review_count = local.effective.required_approving_review_count
-    require_code_owner_reviews      = var.require_code_owner_reviews
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
   }
 
-  dynamic "required_status_checks" {
-    for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
+  dynamic "bypass_actors" {
+    for_each = var.enforce_admins ? [] : [1]
 
     content {
-      strict   = true
-      contexts = local.effective.required_status_checks
+      actor_id    = 1 # organization admin role
+      actor_type  = "OrganizationAdmin"
+      bypass_mode = "always"
+    }
+  }
+
+  rules {
+    deletion         = true
+    non_fast_forward = true
+
+    required_signatures = var.require_signed_commits
+
+    pull_request {
+      required_approving_review_count = local.effective.required_approving_review_count
+      require_code_owner_review       = var.require_code_owner_reviews
+    }
+
+    dynamic "required_status_checks" {
+      for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
+
+      content {
+        strict_required_status_checks_policy = true
+
+        dynamic "required_check" {
+          for_each = toset(local.effective.required_status_checks)
+
+          content {
+            context = required_check.value
+          }
+        }
+      }
     }
   }
 }
