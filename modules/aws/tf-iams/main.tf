@@ -3,10 +3,21 @@
 # names, environment names, workflow file names) -- see ADR-0013 for why the
 # "@*" wildcards after the org and repo names are required, not cosmetic.
 locals {
-  state_object_arns   = [for key in var.state_keys : "${var.state_bucket_arn}/${key}"]
-  state_lockfile_arns = [for key in var.state_keys : "${var.state_bucket_arn}/${key}.tflock"]
+  # The only place the optional config keys' defaults are written (ADR-0036).
+  config_defaults = {
+    plan_refs         = ["main"]
+    apply_refs        = []
+    plan_environment  = null
+    apply_environment = "production"
+    plan_workflows    = []
+    apply_workflows   = []
+  }
+  config = merge(local.config_defaults, var.config)
 
-  repo_sub_prefix = "repo:${var.github_owner}@*/${var.repo_name}@*"
+  state_object_arns   = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}"]
+  state_lockfile_arns = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}.tflock"]
+
+  repo_sub_prefix = "repo:${var.github_owner}@*/${local.config.repo_name}@*"
 
   # `pull_request` is always trusted for plan -- every PR's plan job runs
   # regardless of branch. plan_refs adds push-triggered branches (e.g. the
@@ -16,19 +27,19 @@ locals {
   # never declare an environment.
   plan_sub_values = concat(
     ["${local.repo_sub_prefix}:pull_request"],
-    [for branch in var.plan_refs : "${local.repo_sub_prefix}:ref:refs/heads/${branch}"],
-    var.plan_environment != null ? ["${local.repo_sub_prefix}:environment:${var.plan_environment}"] : []
+    [for branch in local.config.plan_refs : "${local.repo_sub_prefix}:ref:refs/heads/${branch}"],
+    local.config.plan_environment != null ? ["${local.repo_sub_prefix}:environment:${local.config.plan_environment}"] : []
   )
 
   # apply_refs is opt-in and empty by default -- see its warning in
   # variables.tf. Unlike plan, apply has no unconditional pattern: apply
   # trust is environment-only unless a repo explicitly widens it.
   apply_sub_values = concat(
-    ["${local.repo_sub_prefix}:environment:${var.apply_environment}"],
-    [for branch in var.apply_refs : "${local.repo_sub_prefix}:ref:refs/heads/${branch}"]
+    ["${local.repo_sub_prefix}:environment:${local.config.apply_environment}"],
+    [for branch in local.config.apply_refs : "${local.repo_sub_prefix}:ref:refs/heads/${branch}"]
   )
-  plan_workflow_patterns  = [for wf in var.plan_workflows : "${var.github_owner}/${var.repo_name}/.github/workflows/${wf}@*"]
-  apply_workflow_patterns = [for wf in var.apply_workflows : "${var.github_owner}/${var.repo_name}/.github/workflows/${wf}@*"]
+  plan_workflow_patterns  = [for wf in local.config.plan_workflows : "${var.github_owner}/${local.config.repo_name}/.github/workflows/${wf}@*"]
+  apply_workflow_patterns = [for wf in local.config.apply_workflows : "${var.github_owner}/${local.config.repo_name}/.github/workflows/${wf}@*"]
 
   # The one definition both role kinds are generated from (ADR-0032). Keys
   # are the role kind and are part of resource addresses
@@ -93,7 +104,7 @@ data "aws_iam_policy_document" "trust" {
 resource "aws_iam_role" "this" {
   for_each = local.roles
 
-  name               = "${var.repo_name}-${each.value.role_suffix}"
+  name               = "${local.config.repo_name}-${each.value.role_suffix}"
   assume_role_policy = data.aws_iam_policy_document.trust[each.key].json
 }
 
@@ -108,7 +119,7 @@ data "aws_iam_policy_document" "state_access" {
     condition {
       test     = "StringEquals"
       variable = "s3:prefix"
-      values   = var.state_keys
+      values   = local.config.state_keys
     }
   }
   statement {
