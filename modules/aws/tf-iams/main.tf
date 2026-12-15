@@ -14,6 +14,21 @@ locals {
   }
   config = merge(local.config_defaults, var.config)
 
+  # Required keys (no default). The values are type exemplars only; they are
+  # never merged into local.config. Adding a key here or to config_defaults is
+  # all the validations on var.config need (ADR-0041).
+  config_required = {
+    repo_name  = ""
+    state_keys = []
+  }
+  config_allowed_keys = sort(concat(keys(local.config_required), keys(local.config_defaults)))
+  # Kind of each key, read off its exemplar/default: null is "string or null",
+  # a list is a list of strings, anything else a non-null string.
+  config_key_kinds = {
+    for k, v in merge(local.config_required, local.config_defaults) :
+    k => v == null ? "nullable_string" : can(tolist(v)) ? "list" : "string"
+  }
+
   state_object_arns   = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}"]
   state_lockfile_arns = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}.tflock"]
 

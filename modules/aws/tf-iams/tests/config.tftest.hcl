@@ -134,3 +134,45 @@ run "null_apply_environment_is_rejected" {
 
   expect_failures = [var.config]
 }
+
+# Types are derived from config_defaults / config_required: a required key and
+# a null-defaulted key are checked too, and null is rejected for list keys.
+run "wrongly_typed_required_key_is_rejected" {
+  command = plan
+
+  variables {
+    config = {
+      repo_name  = ["demo"]
+      state_keys = ["demo/terraform.tfstate"]
+    }
+  }
+
+  expect_failures = [var.config]
+}
+
+run "list_valued_plan_environment_is_rejected" {
+  command = plan
+
+  variables {
+    config = {
+      repo_name        = "demo"
+      state_keys       = ["demo/terraform.tfstate"]
+      plan_environment = ["homelab"]
+    }
+  }
+
+  expect_failures = [var.config]
+}
+
+run "null_list_key_is_rejected" {
+  command = plan
+
+  variables {
+    config = {
+      repo_name  = "demo"
+      state_keys = null
+    }
+  }
+
+  expect_failures = [var.config]
+}
