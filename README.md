@@ -29,12 +29,12 @@ teams/permissions/etc. as they're added later.
   ([ADR-0023](docs/adr/0023-manage-infra-terraform-repo-via-normal-pipeline.md)).
 - `github-app-installations.tf` — one `module` block per GitHub App
   installation whose repository access this org manages.
-- `ci-roles.tf` — one `modules/aws/tf-iams` call per entry in
-  `local.ci_repositories`, generating an AWS plan/apply IAM role pair for
-  every Terraform-consuming repo *other than* `infra-terraform` itself (see
+- CI role pairs — a repo's AWS plan/apply IAM roles come from the optional
+  `ci` argument on its `modules/github-repository` call (see
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
-  [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md), and
-  [ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
+  [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
+  [ADR-0020](docs/adr/0020-modularize-ci-roles.md), and
+  [ADR-0040](docs/adr/0040-repo-module-owns-ci-identity.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
 - `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
@@ -53,7 +53,7 @@ a new module name and `name`, and adjust the other arguments. See
 state only what differs from it
 ([ADR-0029](docs/adr/0029-repo-module-owns-policy-via-profiles.md)).
 
-If the repo also needs an App installation or CI roles, reference it as
+If the repo also needs an App installation, reference it as
 `module.<name>.name`, never as a string
 ([ADR-0030](docs/adr/0030-repo-identity-by-module-output.md)).
 
@@ -88,9 +88,13 @@ already-installed App has access to.
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Add an entry to `local.ci_repositories` in `ci-roles.tf` with
-`repo_name = module.<repo>.name`, its `state_keys` and,
-optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
+this. Set the module's `ci` argument in `repositories.tf` (see gitops's
+block): `github_owner = var.github_owner`, `oidc_provider_arn`,
+`state_bucket_arn` (as gitops does, from `trust-root.tf`), and a `config`
+with its `state_keys` and, optionally
+([ADR-0020](docs/adr/0020-modularize-ci-roles.md)); never set `repo_name`,
+the module supplies it from its own name
+([ADR-0040](docs/adr/0040-repo-module-owns-ci-identity.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a
   GitHub Actions environment other than `"production"` — see
@@ -107,7 +111,8 @@ optionally ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)):
   specific workflow file names (e.g. `"terraform-pr.yml"`), matched against
   the OIDC `job_workflow_ref` claim.
 
-Merge that PR, then read the new role's ARNs from this repo's own outputs
+Also add `<repo> = module.<repo>.ci_role_arns` to the `ci_role_arns` output in
+`outputs.tf`. Merge that PR, then read the new role's ARNs from that output
 (e.g. `ci_role_arns["<repo>"].plan`/`.apply`) and set them as *that* repo's
 own `TF_AWS_PLAN_ROLE_ARN`/`TF_AWS_APPLY_ROLE_ARN` Actions variables —
 same shape as this repo's own wiring below, just for the other repo.
@@ -232,7 +237,7 @@ assuming one of two IAM roles defined in `trust-root.tf`:
    - `TF_AWS_APPLY_ROLE_ARN` — `infra_terraform_role_arns.apply` output
 
 No AWS secrets are needed — auth is OIDC role assumption, not static keys.
-`TF_STATE_BUCKET` doubles as `ci-roles.tf`'s `state_bucket_name` input (see
+`TF_STATE_BUCKET` doubles as the state bucket name input (see
 the workflows' `TF_VAR_state_bucket_name` env var) — no separate variable
 to add for that.
 

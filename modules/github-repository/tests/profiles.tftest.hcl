@@ -222,3 +222,64 @@ run "name_output_matches_input" {
     error_message = "the name output must equal var.name"
   }
 }
+
+# CI role pair (ADR-0040). tf-iams is exercised offline with a mocked aws
+# provider; the policy-document mock returns valid JSON for aws_iam_role.
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+}
+
+run "ci_unset_creates_no_roles" {
+  command = plan
+
+  assert {
+    condition     = length(module.ci) == 0 && output.ci_role_arns == null
+    error_message = "without ci the module must create no role pair and output null"
+  }
+}
+
+run "ci_set_creates_role_pair_for_own_name" {
+  command = plan
+
+  variables {
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config = {
+        state_keys        = ["t/terraform.tfstate"]
+        plan_environment  = "homelab"
+        apply_environment = "homelab"
+      }
+    }
+  }
+
+  assert {
+    condition     = length(module.ci) == 1
+    error_message = "ci set must create exactly one role pair"
+  }
+
+  assert {
+    condition     = module.ci[0].plan_role_name == "t-plan" && module.ci[0].apply_role_name == "t-apply"
+    error_message = "role names must derive from the module's own name"
+  }
+}
+
+run "ci_config_must_not_set_repo_name" {
+  command = plan
+
+  variables {
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config            = { repo_name = "other", state_keys = ["x"] }
+    }
+  }
+
+  expect_failures = [var.ci]
+}

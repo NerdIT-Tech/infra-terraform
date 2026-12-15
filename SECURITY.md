@@ -23,7 +23,7 @@ Include:
   OIDC trust condition, or workflow).
 - Steps to reproduce or the trust boundary that's crossed.
 - Impact — what an attacker could do with it (e.g. cross-repo state
-  access, privilege escalation via `ci-roles.tf`'s IAM management grant).
+  access, privilege escalation via the IAM management grant for per-repo CI roles).
 
 You should expect an initial response within 5 business days. Confirmed
 issues are fixed and applied through the normal plan-gated pipeline; a

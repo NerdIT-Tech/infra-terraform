@@ -145,3 +145,32 @@ variable "policy" {
     error_message = "policy.required_approving_review_count must be an integer from 0 to 6."
   }
 }
+
+variable "ci" {
+  description = <<-EOT
+    Optional AWS plan/apply IAM role pair for this repository (ADR-0040).
+    Null (default) creates nothing. When set, the module calls
+    modules/aws/tf-iams with repo_name taken from this module's own `name`.
+      github_owner      GitHub organization that owns the repository.
+      oidc_provider_arn ARN of the GitHub Actions OIDC provider.
+      state_bucket_arn  ARN of the shared Terraform state bucket.
+      config            tf-iams `config` object (ADR-0036) without repo_name:
+                        state_keys (required), plan_refs, apply_refs,
+                        plan_environment, apply_environment, plan_workflows,
+                        apply_workflows. Defaults and the apply_refs warning
+                        live in modules/aws/tf-iams/variables.tf; unknown keys
+                        fail the plan there.
+  EOT
+  type = object({
+    github_owner      = string
+    oidc_provider_arn = string
+    state_bucket_arn  = string
+    config            = any
+  })
+  default = null
+
+  validation {
+    condition     = var.ci == null ? true : can(keys(var.ci.config)) && !contains(try(keys(var.ci.config), []), "repo_name")
+    error_message = "ci.config must be an object and must not set repo_name; the module supplies it from its own name."
+  }
+}
