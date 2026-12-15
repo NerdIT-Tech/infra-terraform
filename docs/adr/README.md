@@ -20,7 +20,7 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0006](0006-conventional-commit-title-only.md) | Lint PR titles against Conventional Commits, not every commit | Accepted |
 | [0007](0007-dependabot-scope.md) | Dependabot scoped to terraform, github-actions, devcontainers | Accepted |
 | [0008](0008-squash-merge-only.md) | This repo merges PRs via squash-merge only | Accepted |
-| [0009](0009-one-module-per-repo.md) | One Terraform module call per managed repository | Accepted — extended by 0029 |
+| [0009](0009-one-module-per-repo.md) | One Terraform module call per managed repository | Accepted — extended by 0029, 0030 |
 | [0010](0010-s3-state-backend.md) | Migrate Terraform state to an S3 backend, in this repo | Accepted — supersedes 0002; separate bootstrap state superseded by 0026 |
 | [0011](0011-sse-s3-not-kms-for-state-bucket.md) | State bucket uses SSE-S3 (AES256), not SSE-KMS with a customer managed key | Accepted |
 | [0012](0012-plan-jobs-drop-production-environment.md) | Plan jobs don't declare `environment: production`; only apply does | Accepted — amends 0010 |
@@ -40,3 +40,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0027](0027-own-ci-roles-via-tf-iams.md) | infra-terraform's own CI role pair uses `modules/aws/tf-iams` | Accepted — amends 0019, 0026 |
 | [0028](0028-trust-root-file-structure.md) | Hand-applied resources live in `trust-root.tf` | Accepted — amends 0026, 0027 (file name) |
 | [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009 |
+| [0030](0030-repo-identity-by-module-output.md) | Repository identity is referenced through module outputs, not name strings | Accepted — extends 0009, 0020, 0022 |

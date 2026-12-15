@@ -165,3 +165,14 @@ run "template_requires_auto_init" {
 
   expect_failures = [github_repository.this]
 }
+
+# ADR-0030: the `name` output is what other root files reference instead of
+# repeating the repository name as a string.
+run "name_output_matches_input" {
+  command = plan
+
+  assert {
+    condition     = output.name == "t"
+    error_message = "the name output must equal var.name"
+  }
+}
