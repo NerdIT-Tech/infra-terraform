@@ -45,6 +45,9 @@ module "infra_terraform" {
     TF_GITHUB_PLAN_APP_CLIENT_ID  = "Iv23liQjKwysEd7F3qNI"
     TF_STATE_BUCKET               = aws_s3_bucket.terraform_state.id
   }
+
+  # Expected Actions secret names, never values (ADR-0052).
+  secret_names = ["TF_GITHUB_APP_PEM", "TF_GITHUB_APP_PRIVATE_KEY", "TF_GITHUB_PLAN_APP_PRIVATE_KEY"]
 }
 
 module "servicenow_sdk_for_go" {
@@ -100,6 +103,9 @@ module "tplink_omada_sdk_for_go" {
   environments = {
     github-pages = { deployment_branches = { patterns = ["main"] } }
   }
+
+  # Expected Actions secret names, never values (ADR-0052).
+  secret_names = ["CODECOV_TOKEN"]
 }
 
 module "terraform_provider_omada" {
@@ -132,6 +138,9 @@ module "pkg_linux" {
     github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
     production   = {}
   }
+
+  # Expected Actions secret names, never values (ADR-0052).
+  secret_names = ["GPG_PRIVATE_KEY", "RSA_PRIVATE_KEY"]
 }
 
 module "secret_lifecycle_orchestrator" {
@@ -170,6 +179,9 @@ module "devcontainer_features" {
     FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
     RELEASER_APP_ID  = "4823850"
   }
+
+  # Expected Actions secret names, never values (ADR-0052).
+  secret_names = ["RELEASER_PRIVATE_KEY"]
 }
 
 module "software_factory" {
@@ -236,6 +248,9 @@ module "gitops" {
   environments = {
     homelab = {}
   }
+
+  # Expected Actions secret names, never values (ADR-0052).
+  secret_names = ["PORKBUN_API_KEY", "PORKBUN_API_SECRET"]
 }
 
 module "homeassistant_iac" {

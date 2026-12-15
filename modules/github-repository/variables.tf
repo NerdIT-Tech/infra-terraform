@@ -239,3 +239,19 @@ variable "actions_variables" {
     error_message = "TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from `ci`; remove them from actions_variables."
   }
 }
+
+variable "secret_names" {
+  description = <<-EOT
+    Names of the Actions secrets this repository is expected to hold (ADR-0052).
+    Names only: secret values are never passed to this module or stored in
+    state. Nothing is created from this list; the scheduled drift check compares
+    it with the live secret names. Default none.
+  EOT
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for n in var.secret_names : can(regex("^[A-Za-z_][A-Za-z0-9_]*$", n)) && !startswith(upper(n), "GITHUB_")])
+    error_message = "secret names may use letters, digits and underscores, must not start with a digit, and must not start with GITHUB_."
+  }
+}

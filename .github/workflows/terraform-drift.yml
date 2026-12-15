@@ -43,13 +43,13 @@ jobs:
 
       # -detailed-exitcode: 0 clean, 1 error, 2 drift. Never fail this step on
       # 1 or 2: the issue step below reports both, so a broken plan is not
-      # silent.
+      # silent. The saved plan also feeds the secret-names check below.
       - name: Plan
         id: plan
         timeout-minutes: 10
         run: |
           set +e
-          terraform plan -input=false -lock-timeout=5m -detailed-exitcode -no-color > plan.txt 2>&1
+          terraform plan -input=false -lock-timeout=5m -detailed-exitcode -no-color -out=tfplan > plan.txt 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
@@ -58,10 +58,18 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      # Expected names are the root expected_secret_names output as planned,
+      # i.e. what the code declares on each module call, not the last apply
+      # (ADR-0052). If the plan failed there is no plan file; the script then
+      # exits 2 and the issue reports it.
       - name: Secret names
         id: secrets
         continue-on-error: true
-        run: .github/scripts/check-secret-names.sh "${{ github.repository_owner }}" | tee secrets.txt
+        env:
+          ORG: ${{ github.repository_owner }}
+        run: |
+          terraform show -json tfplan > plan.json || true
+          python3 .github/scripts/check-secret-names.py --plan plan.json --org "$ORG" 2>&1 | tee secrets.txt
 
       - name: Open, update or close the drift issue
         env:

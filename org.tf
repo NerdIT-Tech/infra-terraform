@@ -7,8 +7,9 @@
 #     security page and checked by hand. It is currently OFF.
 #   - the Terraform GitHub App itself and its permissions (ADR-0001): managing
 #     it from CI would be circular.
-#   - secret values; only their expected names are recorded in
-#     .github/expected-secrets.json and checked by .github/scripts/check-secret-names.sh.
+#   - secret values; only their expected names are declared, as `secret_names`
+#     on each repository's module call, and checked by the drift workflow
+#     (.github/scripts/check-secret-names.py, ADR-0052).
 
 resource "github_organization_settings" "this" {
   billing_email = "nerdit.tech@gmail.com"

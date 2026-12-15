@@ -58,6 +58,8 @@ module "repo_name_snake_case" {
 
 Convert repo name to snake_case for module name (e.g. `homeassistant-iac` → `homeassistant_iac`).
 
+If the repo uses Actions secrets, set `secret_names = [...]` (names only, never values) on the module call. Either way, add the module to the root `expected_secret_names` output in `outputs.tf` (ADR-0052).
+
 ### 4) Format and validate
 - Run `terraform fmt -recursive` to ensure formatting.
 - Run `terraform validate` to catch syntax/config issues (note: may fail if modules not installed; that’s expected in some environments — report the result).

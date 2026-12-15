@@ -30,3 +30,8 @@ output "ci_role_arns" {
     apply = module.ci[0].apply_role_arn
   }
 }
+
+output "expected_secret_names" {
+  description = "Sorted Actions secret names this repository is expected to hold (var.secret_names; names only, never values). The root expected_secret_names output collects these for the drift check (ADR-0052)."
+  value       = sort(tolist(var.secret_names))
+}

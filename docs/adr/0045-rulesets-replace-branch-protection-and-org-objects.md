@@ -1,6 +1,6 @@
 # ADR-0045: Declare every org object; rulesets replace classic branch protection
 
-**Status:** Accepted — extends 0023, 0029; amends 0001 (App permissions)
+**Status:** Accepted — extends 0023, 0029; amends 0001 (App permissions); expected-secrets file amended by [0052](0052-expected-secret-names-on-module-calls.md)
 **Date:** 2026-12-15
 
 ## Context
@@ -30,7 +30,8 @@ overlapping.
 - A scheduled `terraform-drift.yml` runs a plan with the read-only plan role,
   opens or updates one issue when the plan is non-empty and closes it when
   clean. Expected secret names are recorded in `.github/expected-secrets.json`
-  and compared by `.github/scripts/check-secret-names.sh`.
+  and compared by `.github/scripts/check-secret-names.sh`. (Amended by
+  ADR-0052: names now live on each module call as `secret_names`.)
 
 ## Hand-managed exceptions
 
