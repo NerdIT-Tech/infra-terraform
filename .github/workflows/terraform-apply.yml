@@ -41,7 +41,6 @@ jobs:
       # ci-roles.tf (ADR-0019) looks up the state bucket by name -- no
       # default, since it's account-specific, same as TF_STATE_BUCKET below.
       TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
-      TF_VAR_acme_email: ${{ vars.ACME_EMAIL }}
     steps:
       - uses: actions/checkout@v7
 
@@ -129,7 +128,6 @@ jobs:
       # ci-roles.tf (ADR-0019) looks up the state bucket by name -- no
       # default, since it's account-specific, same as TF_STATE_BUCKET below.
       TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
-      TF_VAR_acme_email: ${{ vars.ACME_EMAIL }}
     steps:
       - uses: actions/checkout@v7
 

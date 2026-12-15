@@ -52,7 +52,9 @@ Actions variables and organization Administration widened by hand before each.
 
 ## Consequences
 
-- `infra-terraform` needs the `ACME_EMAIL` Actions variable set once by hand
-  (it feeds `var.acme_email`, kept out of the public repo).
+- `ACME_EMAIL` is not managed by Terraform for now (#183): an unset value made
+  the apply fail with a 422. gitops's live `ACME_EMAIL` variable is left alone
+  and must be dropped from state by hand (`terraform state rm`) so apply does
+  not delete it. Re-add it with a real value source when wanted.
 - Removing a repo's classic protection and creating its ruleset happens in one
   apply; classic protection is destroyed as the ruleset is created.

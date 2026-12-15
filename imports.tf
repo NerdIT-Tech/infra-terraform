@@ -50,9 +50,7 @@ import {
   id = "pkg-linux:production"
 }
 
-# Actions variables. infra-terraform's ACME_EMAIL does not exist live yet: set it
-# by hand once before the apply (the plan job reads it as TF_VAR_acme_email), or
-# the first plan has no value for var.acme_email.
+# Actions variables.
 import {
   to = module.infra_terraform.github_actions_variable.this["AWS_REGION"]
   id = "infra-terraform:AWS_REGION"
@@ -92,10 +90,6 @@ import {
 import {
   to = module.software_factory.github_actions_variable.this["FACTORY_APP_SLUG"]
   id = "software-factory:FACTORY_APP_SLUG"
-}
-import {
-  to = module.gitops.github_actions_variable.this["ACME_EMAIL"]
-  id = "gitops:ACME_EMAIL"
 }
 import {
   to = module.gitops.github_actions_variable.this["TF_AWS_PLAN_ROLE_ARN"]
