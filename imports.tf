@@ -14,3 +14,17 @@ import {
   to = module.infra_terraform.github_repository.this
   id = "infra-terraform"
 }
+
+# Adoption of live org objects (ADR-0045). Each plan must read "N to import,
+# 0 to change" for the objects whose declaration matches live state; delete a
+# block once its apply has landed and a later plan is clean.
+import {
+  to = github_organization_settings.this
+  id = "NerdIT-Tech"
+}
+
+import {
+  to = github_membership.owner
+  id = "NerdIT-Tech:michaeldcanady"
+}
+

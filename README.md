@@ -27,6 +27,9 @@ teams/permissions/etc. as they're added later.
   [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
   [ADR-0020](docs/adr/0020-modularize-ci-roles.md), and
   [ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)).
+- `org.tf` — org settings and the owner's membership; `imports.tf` adopts live
+  objects
+  ([ADR-0045](docs/adr/0045-rulesets-replace-branch-protection-and-org-objects.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
 - `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
