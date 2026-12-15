@@ -9,7 +9,7 @@ variable "github_owner" {
 }
 
 variable "oidc_provider_arn" {
-  description = "ARN of the GitHub Actions OIDC provider (created in state-backend.tf) this role pair's trust policies federate with."
+  description = "ARN of the GitHub Actions OIDC provider (created in trust-root.tf) this role pair's trust policies federate with."
   type        = string
 }
 
