@@ -124,16 +124,18 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
 module "infra_terraform_roles" {
   source = "./modules/aws/tf-iams"
 
-  repo_name         = "infra-terraform"
+  # Role-pair settings (ADR-0036). Only the two required keys are stated: the
+  # trust defaults (plan_refs ["main"], apply_refs [], no plan_environment,
+  # apply_environment "production") live in modules/aws/tf-iams and are
+  # pinned there by the legacy-fixture tests. apply_refs stays empty, so apply
+  # trust is the `production` environment gate alone (ADR-0003/ADR-0012).
+  config = {
+    repo_name  = "infra-terraform"
+    state_keys = ["terraform.tfstate"]
+  }
   github_owner      = var.github_owner
   oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
   state_bucket_arn  = aws_s3_bucket.terraform_state.arn
-  state_keys        = ["terraform.tfstate"]
-
-  plan_refs         = ["main"]
-  apply_refs        = []
-  plan_environment  = null
-  apply_environment = "production"
 
   # Extra inline policies are attached by the module (ADR-0033); their
   # documents are defined below. Policy names are the IAM object names and

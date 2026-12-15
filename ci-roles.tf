@@ -23,10 +23,12 @@
 # to module.<repo>.name, so a typo fails at plan time instead of minting
 # roles for a repo this config doesn't manage (ADR-0030).
 #
-# Entry fields (see modules/aws/tf-iams for defaults; unset fields use them):
-#   repo_name, state_keys (list: one Terraform root per service can each have
-#   its own state key), plan_refs, apply_refs, plan_environment,
-#   apply_environment (ADR-0018), plan_workflows, apply_workflows (ADR-0020).
+# Entries are the module's `config` object (ADR-0036). State only what differs
+# from the module's defaults, which live in modules/aws/tf-iams and nowhere
+# else; a misspelled or unknown key fails the plan instead of being ignored.
+# Fields: repo_name, state_keys (list: one Terraform root per service can each
+# have its own state key), plan_refs, apply_refs, plan_environment,
+# apply_environment (ADR-0018), plan_workflows, apply_workflows (ADR-0020).
 # Widening apply_refs bypasses the required-reviewer environment gate
 # (ADR-0003/ADR-0012) -- read the module's apply_refs warning first.
 locals {
@@ -53,18 +55,10 @@ module "ci_roles" {
   source   = "./modules/aws/tf-iams"
   for_each = local.ci_repositories
 
-  repo_name         = each.value.repo_name
+  # each.value is passed through whole: omitted keys take the module's
+  # defaults and an unknown key fails the plan (ADR-0036).
+  config            = each.value
   github_owner      = var.github_owner
   oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
   state_bucket_arn  = aws_s3_bucket.terraform_state.arn
-  state_keys        = each.value.state_keys
-
-  # Defaults below mirror modules/aws/tf-iams/variables.tf so entries stay
-  # terse; lookup() lets entries differ in which optional fields they set.
-  plan_refs         = lookup(each.value, "plan_refs", ["main"])
-  apply_refs        = lookup(each.value, "apply_refs", [])
-  plan_environment  = lookup(each.value, "plan_environment", null)
-  apply_environment = lookup(each.value, "apply_environment", "production")
-  plan_workflows    = lookup(each.value, "plan_workflows", [])
-  apply_workflows   = lookup(each.value, "apply_workflows", [])
 }
