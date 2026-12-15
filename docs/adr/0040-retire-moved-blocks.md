@@ -60,3 +60,19 @@ The PR stays a draft until a human completes the checklist below.
 - [ ] Repeat the plan check for every other consumer of `modules/aws/tf-iams`
       (the CI role pairs in `ci-roles.tf`) in the real backend.
 - [ ] Only then mark the PR ready and squash-merge.
+
+## Addendum: `import` blocks and the gitops `moved` block
+
+Same rule, same human gate, applied to the rest of the root module:
+
+- Removed: the `import` blocks for the repository, org settings, owner
+  membership and `main` ruleset (applies #178 and #179 succeeded), and the
+  `moved` block `module.ci_roles["gitops"]` → `module.gitops.module.ci[0]`
+  (#171 applied).
+- Kept: the environment, deployment-policy and Actions-variable imports. The
+  apply for #180 failed, so they are not known to be in state. Remove them in
+  a follow-up once an apply lands clean.
+- Removing an import that never applied makes the next plan try to create an
+  object that already exists, so the human check is a plan reading
+  `0 to add, 0 to change, 0 to destroy`, plus no create/destroy of the
+  gitops CI role pair.

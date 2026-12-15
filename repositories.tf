@@ -237,13 +237,6 @@ module "gitops" {
   }
 }
 
-# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0042): same
-# resources, new address, so the plan must show no create/destroy.
-moved {
-  from = module.ci_roles["gitops"]
-  to   = module.gitops.module.ci[0]
-}
-
 module "homeassistant_iac" {
   source = "./modules/github-repository"
 
