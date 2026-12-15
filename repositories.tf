@@ -37,7 +37,6 @@ module "infra_terraform" {
     production = {}
   }
   actions_variables = {
-    ACME_EMAIL                    = var.acme_email # read by the plan/apply jobs as TF_VAR_acme_email; set once by hand to bootstrap
     AWS_REGION                    = "us-east-1"
     TF_AWS_PLAN_ROLE_ARN          = module.infra_terraform_roles.plan_role_arn
     TF_GITHUB_APP_CLIENT_ID       = "Iv23lir23rtj92hugF9J"
@@ -231,9 +230,6 @@ module "gitops" {
   # plain variable and belongs in a secret (ADR-0045).
   environments = {
     homelab = {}
-  }
-  actions_variables = {
-    ACME_EMAIL = var.acme_email
   }
 }
 
