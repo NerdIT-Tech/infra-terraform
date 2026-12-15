@@ -17,3 +17,8 @@ output "repo_id" {
   description = "REST API repository ID."
   value       = github_repository.this.repo_id
 }
+
+output "name" {
+  description = "Repository name (without the owner). Reference this instead of repeating the name as a string so Terraform sees the dependency."
+  value       = github_repository.this.name
+}

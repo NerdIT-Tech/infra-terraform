@@ -12,3 +12,8 @@
 #   installation_id = "12345678"
 #   repositories    = ["some-repo", "another-repo"]
 # }
+
+# The software factory's App (michaeldcanady-sandcastle-bot) is installed on
+# All repositories, so it needs no block here. Do not re-add one for it: the
+# resource calls a user-to-server API that CI's installation token can't use
+# (see the note in ADR-0022).
