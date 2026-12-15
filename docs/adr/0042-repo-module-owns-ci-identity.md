@@ -1,6 +1,6 @@
 # ADR-0042: The repository module owns its CI role pair through an optional `ci` object
 
-**Status:** Accepted — extends 0009, 0030, 0031; reopens 0019/0031's separate-file choice
+**Status:** Accepted — extends 0009, 0030, 0031; reopens 0019/0031's separate-file choice; `ci` shape refined by [0050](0050-repo-ci-takes-shared-trust-and-validates-environments.md) (one `trust` value replaces the three wiring fields; CI environments must be declared)
 **Date:** 2026-12-15
 
 ## Context

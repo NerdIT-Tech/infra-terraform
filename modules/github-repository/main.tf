@@ -216,6 +216,14 @@ locals {
     }
   ]...)
 
+  # Environments the CI roles trust (tf-iams resolves the defaults) that this
+  # repo does not declare, as "<role>_environment \"<name>\"" (ADR-0050).
+  # Checked by the ci_role_arns output's precondition.
+  ci_undeclared_environments = var.ci == null ? [] : [
+    for role, env in module.ci[0].environments :
+    "${role}_environment \"${env}\"" if env != null && !contains(keys(var.environments), env)
+  ]
+
   # The CI role ARNs the plan/apply workflows read (ADR-0042). Derived, so
   # they cannot be mistyped or go stale; var.actions_variables may not set them.
   ci_variables = var.ci == null ? {} : {
@@ -251,7 +259,7 @@ module "ci" {
   count  = var.ci == null ? 0 : 1
 
   config            = merge(var.ci.config, { repo_name = github_repository.this.name })
-  github_owner      = var.ci.github_owner
-  oidc_provider_arn = var.ci.oidc_provider_arn
-  state_bucket_arn  = var.ci.state_bucket_arn
+  github_owner      = var.ci.trust.github_owner
+  oidc_provider_arn = var.ci.trust.oidc_provider_arn
+  state_bucket_arn  = var.ci.trust.state_bucket_arn
 }

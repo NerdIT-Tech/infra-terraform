@@ -29,4 +29,13 @@ output "ci_role_arns" {
     plan  = module.ci[0].plan_role_arn
     apply = module.ci[0].apply_role_arn
   }
+
+  # ADR-0050: a role pair trusting an environment the repo does not declare
+  # fails only at STS time, so fail the plan instead. On this output because
+  # it exists whenever ci is set and, unlike github_repository.this, does not
+  # feed module.ci (no cycle). Validates only; never creates the environment.
+  precondition {
+    condition     = length(local.ci_undeclared_environments) == 0
+    error_message = "ci trusts environments this repository does not declare: ${join(", ", local.ci_undeclared_environments)}. Add them to `environments`, or set plan_environment/apply_environment in ci.config to a declared one (apply_environment defaults to \"production\")."
+  }
 }

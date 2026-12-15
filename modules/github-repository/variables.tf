@@ -150,24 +150,30 @@ variable "policy" {
 
 variable "ci" {
   description = <<-EOT
-    Optional AWS plan/apply IAM role pair for this repository (ADR-0042).
-    Null (default) creates nothing. When set, the module calls
+    Optional AWS plan/apply IAM role pair for this repository (ADR-0042,
+    ADR-0050). Null (default) creates nothing. When set, the module calls
     modules/aws/tf-iams with repo_name taken from this module's own `name`.
-      github_owner      GitHub organization that owns the repository.
-      oidc_provider_arn ARN of the GitHub Actions OIDC provider.
-      state_bucket_arn  ARN of the shared Terraform state bucket.
-      config            tf-iams `config` object (ADR-0036) without repo_name:
-                        state_keys (required), plan_refs, apply_refs,
-                        plan_environment, apply_environment, plan_workflows,
-                        apply_workflows. Defaults and the apply_refs warning
-                        live in modules/aws/tf-iams/variables.tf; unknown keys
-                        fail the plan there.
+      trust   The org-wide trust root every role pair hangs off. Pass the root's
+              `local.ci_trust` (trust-root.tf); do not build it per caller:
+                github_owner      GitHub organization that owns the repository.
+                oidc_provider_arn ARN of the GitHub Actions OIDC provider.
+                state_bucket_arn  ARN of the shared Terraform state bucket.
+      config  tf-iams `config` object (ADR-0036) without repo_name:
+              state_keys (required), plan_refs, apply_refs, plan_environment,
+              apply_environment, plan_workflows, apply_workflows. Defaults and
+              the apply_refs warning live in modules/aws/tf-iams/variables.tf;
+              unknown keys fail the plan there. Every environment the roles
+              trust after defaults (apply_environment defaults to
+              "production") must be a key of `environments`; the plan fails
+              otherwise (ADR-0050).
   EOT
   type = object({
-    github_owner      = string
-    oidc_provider_arn = string
-    state_bucket_arn  = string
-    config            = any
+    trust = object({
+      github_owner      = string
+      oidc_provider_arn = string
+      state_bucket_arn  = string
+    })
+    config = any
   })
   default = null
 

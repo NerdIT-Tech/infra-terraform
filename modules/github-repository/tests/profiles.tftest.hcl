@@ -246,10 +246,13 @@ run "ci_set_creates_role_pair_for_own_name" {
   command = plan
 
   variables {
+    environments = { homelab = {} }
     ci = {
-      github_owner      = "NerdIT-Tech"
-      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
-      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
       config = {
         state_keys        = ["t/terraform.tfstate"]
         plan_environment  = "homelab"
@@ -274,14 +277,81 @@ run "ci_config_must_not_set_repo_name" {
 
   variables {
     ci = {
-      github_owner      = "NerdIT-Tech"
-      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
-      state_bucket_arn  = "arn:aws:s3:::state-bucket"
-      config            = { repo_name = "other", state_keys = ["x"] }
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = { repo_name = "other", state_keys = ["x"] }
     }
   }
 
   expect_failures = [var.ci]
+}
+
+# ADR-0050: every environment the CI roles trust must be declared in
+# `environments`. The module validates; it never creates one.
+run "ci_environment_not_declared_rejected" {
+  command = plan
+
+  variables {
+    environments = { homelab = {} }
+    ci = {
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = {
+        state_keys        = ["t/terraform.tfstate"]
+        plan_environment  = "homelba"
+        apply_environment = "homelab"
+      }
+    }
+  }
+
+  expect_failures = [output.ci_role_arns]
+}
+
+# apply_environment left unset resolves to tf-iams' default "production",
+# which this repo does not declare: the effective value is what is checked.
+run "ci_default_apply_environment_must_be_declared" {
+  command = plan
+
+  variables {
+    environments = { homelab = {} }
+    ci = {
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = { state_keys = ["t/terraform.tfstate"] }
+    }
+  }
+
+  expect_failures = [output.ci_role_arns]
+}
+
+run "ci_environments_declared_pass" {
+  command = plan
+
+  variables {
+    environments = { homelab = {}, production = {} }
+    ci = {
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = { state_keys = ["t/terraform.tfstate"], plan_environment = "homelab" }
+    }
+  }
+
+  assert {
+    condition     = module.ci[0].environments == { plan = "homelab", apply = "production" }
+    error_message = "tf-iams must expose the effective plan/apply environments"
+  }
 }
 
 # Ruleset details (ADR-0045): protects the default branch, active, blocks
@@ -398,12 +468,15 @@ run "role_arn_variables_derived_from_ci" {
   command = plan
 
   variables {
+    environments      = { production = {} }
     actions_variables = { AWS_REGION = "us-east-1" }
     ci = {
-      github_owner      = "NerdIT-Tech"
-      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
-      state_bucket_arn  = "arn:aws:s3:::state-bucket"
-      config            = { state_keys = ["t/terraform.tfstate"] }
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = { state_keys = ["t/terraform.tfstate"] }
     }
   }
 
@@ -418,11 +491,14 @@ run "role_arn_variable_collision_rejected" {
 
   variables {
     actions_variables = { TF_AWS_PLAN_ROLE_ARN = "arn:aws:iam::1:role/x" }
+    environments      = { production = {} }
     ci = {
-      github_owner      = "NerdIT-Tech"
-      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
-      state_bucket_arn  = "arn:aws:s3:::state-bucket"
-      config            = { state_keys = ["t/terraform.tfstate"] }
+      trust = {
+        github_owner      = "NerdIT-Tech"
+        oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+        state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      }
+      config = { state_keys = ["t/terraform.tfstate"] }
     }
   }
 

@@ -28,7 +28,8 @@
 #
 # History: this was a separate bootstrap/ config until ADR-0026, then
 # state-backend.tf until ADR-0028. Every OTHER repo's role pair is generated
-# by ci-roles.tf (ADR-0019).
+# by its modules/github-repository block's `ci` (repositories.tf, ADR-0042),
+# from local.ci_trust below (ADR-0050).
 # =============================================================================
 
 data "aws_caller_identity" "current" {}
@@ -106,8 +107,21 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
 }
 
+# --- The trust root as one value for CI role pairs (ADR-0050). Every repo
+# module that sets `ci` passes `ci = { trust = local.ci_trust, config = ... }`
+# instead of restating these three references. A local, not a resource: it
+# changes nothing CI applies, it only names what this file already holds, so
+# it lives next to the resources it reads (ADR-0028).
+locals {
+  ci_trust = {
+    github_owner      = var.github_owner
+    oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
+    state_bucket_arn  = aws_s3_bucket.terraform_state.arn
+  }
+}
+
 # --- infra-terraform's own plan/apply role pair. Built by the same
-# modules/aws/tf-iams module as every other repo's pair (ci-roles.tf), so
+# modules/aws/tf-iams module as every other repo's pair (repositories.tf), so
 # the trust-policy shape (ADR-0013 "@*" wildcards) and state-key/.tflock
 # grants have one implementation -- see ADR-0027. WHO applies this still
 # differs from other repos: it's hand-applied (ADR-0019/ADR-0026), because
@@ -149,7 +163,7 @@ module "infra_terraform_roles" {
   }
 }
 
-# --- IAM management: lets this repo's own CI (via ci-roles.tf) create and
+# --- IAM management: lets this repo's own CI (via repositories.tf) create and
 # maintain every OTHER repo's plan/apply role pair -- without ever being able
 # to touch its own. See ADR-0019.
 
@@ -216,7 +230,7 @@ data "aws_iam_policy_document" "apply_manages_other_repo_roles" {
 }
 
 # infra-terraform's *plan* role needs the read-only half of the same
-# access: ci-roles.tf's aws_iam_role/aws_iam_role_policy resources for
+# access: repositories.tf's aws_iam_role/aws_iam_role_policy resources for
 # every other repo are refreshed (a Get call) on every plan, not just an
 # apply. Read-only, so no Deny-self-modification statement is needed here
 # the way the apply role's policy above has one.

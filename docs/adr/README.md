@@ -50,10 +50,11 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0039](0039-terraform-workflow-session-setup.md) | Workflow session setup stays per job; required check names are tested against job names | Accepted — extends 0010, 0029 |
 | [0040](0040-retire-moved-blocks.md) | Accumulated `moved` blocks are retired once every state has applied them | Proposed — extends 0026, 0028, 0032, 0033 |
 | [0041](0041-tf-iams-config-keys-derived-from-locals.md) | tf-iams `config` validations derive from the key locals | Accepted — amends 0036 |
-| [0042](0042-repo-module-owns-ci-identity.md) | The repository module owns its CI role pair through an optional `ci` object | Accepted — extends 0009, 0030, 0031; reopens 0019/0031 file choice |
+| [0042](0042-repo-module-owns-ci-identity.md) | The repository module owns its CI role pair through an optional `ci` object | Accepted — extends 0009, 0030, 0031; reopens 0019/0031 file choice; `ci` shape refined by 0050 |
 | [0043](0043-delete-github-app-installation-module.md) | Delete the uncalled `github-app-installation` module | Accepted — supersedes 0022 |
 | [0044](0044-oidc-trust-contract-checked-offline.md) | infra-terraform's OIDC trust facts are checked against its workflows offline | Accepted — extends 0039, 0012, 0018, 0036 |
 | [0045](0045-rulesets-replace-branch-protection-and-org-objects.md) | Declare every org object; rulesets replace classic branch protection | Accepted — extends 0023, 0029; amends 0001 |
 | [0046](0046-archive-on-destroy-and-plan-destroy-gate.md) | Archive repositories on destroy and gate repository deletes in the plan | Accepted — amends 0023 |
 | [0047](0047-separate-concurrency-groups-for-plan-apply-drift.md) | Plan, apply and drift run in separate concurrency groups | Accepted — amends 0010, 0039 |
 | [0048](0048-keep-admin-bypass-on-infra-terraform-main.md) | Keep the organization-admin bypass on infra-terraform's `main` | Accepted — extends 0045, 0023 |
+| [0050](0050-repo-ci-takes-shared-trust-and-validates-environments.md) | The repository module's `ci` takes the shared trust root as one value and validates its environments | Accepted — refines 0042; extends 0018, 0028, 0036 |

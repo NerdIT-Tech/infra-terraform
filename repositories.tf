@@ -208,12 +208,10 @@ module "gitops" {
     delete_branch_on_merge = true
   }
 
-  # AWS plan/apply role pair (ADR-0042). The OIDC provider and state bucket
-  # live in trust-root.tf (same state, ADR-0026).
+  # AWS plan/apply role pair (ADR-0042). `trust` is the shared trust-root
+  # value from trust-root.tf (ADR-0050); only `config` is per repo.
   ci = {
-    github_owner      = var.github_owner
-    oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
-    state_bucket_arn  = aws_s3_bucket.terraform_state.arn
+    trust = local.ci_trust
     config = {
       # gitops/gha-runner/terraform.tfstate deliberately excluded: that
       # service is applied by hand only, never planned/applied by gitops's
@@ -224,7 +222,8 @@ module "gitops" {
       # gitops's terraform-pr.yml plan job declares `environment: homelab`
       # to reach Proxmox connection secrets/vars scoped to that environment,
       # and its apply job is gated by that same homelab environment -- see
-      # ADR-0018.
+      # ADR-0018. Both must be keys of `environments` below; the plan
+      # fails otherwise (ADR-0050).
       plan_environment  = "homelab"
       apply_environment = "homelab"
     }

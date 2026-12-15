@@ -47,6 +47,10 @@ run "omitted_keys_resolve_to_the_defaults" {
     condition     = !contains(keys(jsondecode(data.aws_iam_policy_document.trust["plan"].json).Statement[0].Condition.StringLike), "token.actions.githubusercontent.com:job_workflow_ref") && !contains(keys(jsondecode(data.aws_iam_policy_document.trust["apply"].json).Statement[0].Condition.StringLike), "token.actions.githubusercontent.com:job_workflow_ref")
     error_message = "workflows default to [], which adds no job_workflow_ref condition."
   }
+  assert {
+    condition     = output.environments == { plan = null, apply = "production" }
+    error_message = "the environments output must report the defaults: no plan environment, apply production (ADR-0050)."
+  }
 }
 
 run "set_keys_override_their_defaults" {
@@ -78,6 +82,10 @@ run "set_keys_override_their_defaults" {
       "token.actions.githubusercontent.com:job_workflow_ref" = "NerdIT-Tech/demo/.github/workflows/terraform-apply.yml@*"
     }
     error_message = "apply_refs, apply_environment and apply_workflows must all take effect."
+  }
+  assert {
+    condition     = output.environments == { plan = "homelab", apply = "homelab" }
+    error_message = "the environments output must report the set plan/apply environments (ADR-0050)."
   }
 }
 
