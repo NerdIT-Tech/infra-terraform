@@ -176,26 +176,3 @@ resource "aws_iam_role_policy" "extra" {
   role   = aws_iam_role.this[each.value.kind].id
   policy = each.value.policy
 }
-
-# State-only moves from the pre-ADR-0032 addresses. Data sources have no
-# state worth moving. Keep these until every consumer's state (including the
-# hand-applied infra_terraform_roles) has applied them.
-moved {
-  from = aws_iam_role.plan
-  to   = aws_iam_role.this["plan"]
-}
-
-moved {
-  from = aws_iam_role.apply
-  to   = aws_iam_role.this["apply"]
-}
-
-moved {
-  from = aws_iam_role_policy.plan_state_access
-  to   = aws_iam_role_policy.state_access["plan"]
-}
-
-moved {
-  from = aws_iam_role_policy.apply_state_access
-  to   = aws_iam_role_policy.state_access["apply"]
-}
