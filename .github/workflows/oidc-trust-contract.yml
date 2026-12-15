@@ -1,6 +1,6 @@
 name: OIDC trust contract
 
-# Enforces ADR-0045: infra-terraform's own role-pair trust settings
+# Enforces ADR-0044: infra-terraform's own role-pair trust settings
 # (trust-root.tf plus the tf-iams defaults) must match what
 # terraform-apply.yml declares. A rename otherwise fails only at runtime with
 # an STS AssumeRoleWithWebIdentity denial.
