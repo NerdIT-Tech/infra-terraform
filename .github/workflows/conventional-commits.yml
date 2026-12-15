@@ -1,6 +1,9 @@
 name: Conventional Commits
 
 on:
+  # THROWAWAY TEST: pull_request runs this branch's copy; pull_request_target runs main's.
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
   pull_request_target:
     types: [opened, edited, reopened, synchronize]
 
@@ -11,7 +14,7 @@ jobs:
     # one of NerdIT-Tech/.github's release-please packages (only the
     # composite actions under .github/actions/ are), so it has no version
     # tag of its own yet to pin to instead.
-    uses: NerdIT-Tech/.github/.github/workflows/reusable-semantic-pr-title.yml@4ce4c867e4c2c2793fad0749740235f9b0d227d7
+    uses: NerdIT-Tech/.github/.github/workflows/reusable-semantic-pr-title.yml@5c1dace1a0e82a05ff654e82ef2b44667376060b
     permissions:
       contents: read
       pull-requests: write
