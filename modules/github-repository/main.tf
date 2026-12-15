@@ -132,3 +132,17 @@ resource "github_branch_protection" "default" {
     }
   }
 }
+
+# Optional AWS CI role pair for this repo (ADR-0040). The repo's identity
+# comes from github_repository.this.name, never from the caller, so a role
+# pair cannot be minted for a repo this module does not manage (ADR-0030).
+# count-guarded: repos without `ci` plan with no diff.
+module "ci" {
+  source = "../aws/tf-iams"
+  count  = var.ci == null ? 0 : 1
+
+  config            = merge(var.ci.config, { repo_name = github_repository.this.name })
+  github_owner      = var.ci.github_owner
+  oidc_provider_arn = var.ci.oidc_provider_arn
+  state_bucket_arn  = var.ci.state_bucket_arn
+}
