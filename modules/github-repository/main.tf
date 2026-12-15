@@ -11,6 +11,7 @@ locals {
       allow_squash_merge              = true
       allow_merge_commit              = false
       allow_rebase_merge              = false
+      allow_auto_merge                = false
       delete_branch_on_merge          = true
       enable_branch_protection        = true
       required_approving_review_count = 1
@@ -23,6 +24,7 @@ locals {
       allow_squash_merge              = true
       allow_merge_commit              = true
       allow_rebase_merge              = true
+      allow_auto_merge                = false
       delete_branch_on_merge          = false
       enable_branch_protection        = false
       required_approving_review_count = 1
@@ -37,6 +39,7 @@ locals {
       allow_squash_merge              = true
       allow_merge_commit              = false
       allow_rebase_merge              = false
+      allow_auto_merge                = false
       delete_branch_on_merge          = true
       enable_branch_protection        = true
       required_approving_review_count = 0
@@ -72,6 +75,7 @@ resource "github_repository" "this" {
   allow_squash_merge     = local.effective.allow_squash_merge
   allow_merge_commit     = local.effective.allow_merge_commit
   allow_rebase_merge     = local.effective.allow_rebase_merge
+  allow_auto_merge       = local.effective.allow_auto_merge
   delete_branch_on_merge = local.effective.delete_branch_on_merge
 
   archive_on_destroy = true

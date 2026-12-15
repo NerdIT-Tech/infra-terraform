@@ -110,7 +110,7 @@ variable "policy" {
   description = <<-EOT
     Per-repository overrides of the profile's policy defaults (ADR-0034). Set
     only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The ten knobs
+    profile value. Unknown attributes are rejected by the type. The eleven knobs
     and their profile values are the ADR-0029 table:
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
@@ -120,6 +120,7 @@ variable "policy" {
       allow_squash_merge              bool         allow squash merges
       allow_merge_commit              bool         allow merge commits
       allow_rebase_merge              bool         allow rebase merges
+      allow_auto_merge                bool         allow `gh pr merge --auto`
       delete_branch_on_merge          bool         delete head branches after merge
       enable_branch_protection        bool         protect the default branch
       required_approving_review_count number       approving reviews required
@@ -133,6 +134,7 @@ variable "policy" {
     allow_squash_merge              = optional(bool)
     allow_merge_commit              = optional(bool)
     allow_rebase_merge              = optional(bool)
+    allow_auto_merge                = optional(bool)
     delete_branch_on_merge          = optional(bool)
     enable_branch_protection        = optional(bool)
     required_approving_review_count = optional(number)

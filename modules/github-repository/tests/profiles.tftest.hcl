@@ -437,3 +437,26 @@ run "archives_instead_of_deleting" {
     error_message = "repositories must archive, not delete, when destroyed (ADR-0046)"
   }
 }
+
+run "auto_merge_off_by_default_and_overridable" {
+  command = plan
+
+  assert {
+    condition     = github_repository.this.allow_auto_merge == false
+    error_message = "allow_auto_merge must default to false in the standard profile"
+  }
+}
+
+run "auto_merge_policy_override" {
+  command = plan
+
+  variables {
+    policy = { allow_auto_merge = true }
+  }
+
+  assert {
+    condition     = github_repository.this.allow_auto_merge == true
+    error_message = "policy.allow_auto_merge did not override the profile"
+  }
+}
+
