@@ -16,8 +16,10 @@ variables {
   github_owner      = "NerdIT-Tech"
   oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
   state_bucket_arn  = "arn:aws:s3:::state-bucket"
-  repo_name         = "demo"
-  state_keys        = ["demo/terraform.tfstate"]
+  config = {
+    repo_name  = "demo"
+    state_keys = ["demo/terraform.tfstate"]
+  }
   extra_plan_policies = {
     "read-other" = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
   }
