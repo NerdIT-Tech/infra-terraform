@@ -32,8 +32,8 @@ itself part of the fix's verification.
 
 ## Scope
 
-In scope: this repository's Terraform (`modules/`, `bootstrap/`, root
-config), its GitHub Actions workflows, and the IAM/OIDC trust policies they
+In scope: this repository's Terraform (`modules/`, root config
+(including `state-backend.tf`)), its GitHub Actions workflows, and the IAM/OIDC trust policies they
 generate for `NerdIT-Tech`'s repos.
 
 Out of scope: the security posture of individual application repos this

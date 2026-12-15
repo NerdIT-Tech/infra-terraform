@@ -36,13 +36,12 @@ teams/permissions/etc. as they're added later.
   [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md), and
   [ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
-- `bootstrap/` — a separate, rarely-touched Terraform config that creates
-  this repo's own state backend (S3 bucket, GitHub OIDC provider) and
-  `infra-terraform`'s *own* plan/apply role pair — the one role pair that
-  can't move into this repo's own CI (chicken-and-egg: CI can't create the
-  credentials it needs to run itself). Applied by hand, never by CI — see
-  [`bootstrap/README.md`](bootstrap/README.md), [ADR-0010](docs/adr/0010-s3-state-backend.md),
-  and [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md).
+- `state-backend.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
+  provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
+  the same config and state as everything else
+  ([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)), but CI can
+  only *plan* it, never apply it — see
+  [Changing the state backend](#changing-the-state-backend).
 
 ### Adding a repository
 
@@ -103,13 +102,27 @@ same shape as this repo's own wiring below, just for the other repo.
 
 This is a normal reviewed PR through this repo's own plan-gated pipeline
 ([ADR-0003](docs/adr/0003-plan-gated-apply-pipeline.md)), not a hand-run
-`bootstrap/` apply — see [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
+hand-run apply — see [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
 for why, and for the one exception (`infra-terraform`'s own role pair,
-still created in `bootstrap/`). Making this possible means this repo's own
+still defined in `state-backend.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
 role pairs — scoped to role names matching `*-plan`/`*-apply`, with an
-explicit `Deny` (added in `bootstrap/main.tf`) preventing it from ever
+explicit `Deny` (in `state-backend.tf`) preventing it from ever
 touching its own `infra-terraform-plan`/`infra-terraform-apply` roles.
+
+### Changing the state backend
+
+Anything in `state-backend.tf` — the bucket and its settings, the OIDC
+provider, `infra-terraform`'s own roles and their policies — is in this
+repo's normal state, so every PR plan shows drift or changes to it. But CI's
+apply role deliberately has no permission to change any of it
+([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)): a PR that
+changes those resources will plan fine and then fail at apply with
+`AccessDenied`. Land such a change by running `terraform apply` locally, with
+admin credentials, against this same backend (`terraform init` with the
+flags above), after the PR is reviewed. The bucket also has
+`prevent_destroy = true`, so a plan that would delete or replace it errors
+out.
 
 ## Authentication
 
@@ -161,10 +174,11 @@ locking (`use_lockfile`, Terraform >= 1.10 — see `required_version` in
 `versions.tf`) ([ADR-0010](docs/adr/0010-s3-state-backend.md), which
 supersedes the earlier Actions-cache approach in
 [ADR-0002](docs/adr/0002-local-state-via-actions-cache.md)). The bucket
-and this repo's *own* AWS IAM role pair are created by
-[`bootstrap/`](bootstrap/README.md) — a separate config, applied by hand,
-never by CI. Every *other* Terraform-consuming repo's role pair is created
-here instead, by this repo's own CI ([ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
+and this repo's *own* AWS IAM role pair are defined in
+[`state-backend.tf`](state-backend.tf), in this same config and state
+([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)); CI can plan
+them but only a hand-run apply can change them. Every *other*
+Terraform-consuming repo's role pair is created by this repo's own CI ([ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
 — see [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo)).
 
 `versions.tf`'s `backend "s3" {}` block is empty on purpose: bucket/region
@@ -180,7 +194,7 @@ terraform init \
 ```
 
 CI authenticates to AWS via GitHub Actions OIDC (`aws-actions/configure-aws-credentials`),
-assuming one of two IAM roles created by `bootstrap/`:
+assuming one of two IAM roles defined in `state-backend.tf`:
 
 - `TF_AWS_PLAN_ROLE_ARN` — read-only, used by `terraform-pr.yml` and by
   `terraform-apply.yml`'s `plan` job. Can't write state under any
@@ -190,16 +204,20 @@ assuming one of two IAM roles created by `bootstrap/`:
 
 ### One-time AWS setup
 
-1. Run `bootstrap/` by hand — see [`bootstrap/README.md`](bootstrap/README.md)
-   for the full chicken-and-egg procedure (it creates its own bucket, then
-   migrates its own state into it).
-2. Note the outputs: `state_bucket`, `role_arns` (per-repo map; this repo's
-   entry is `role_arns["infra-terraform"]`).
+1. Run the first apply by hand with admin AWS credentials, on local state:
+   `terraform apply -target=aws_s3_bucket.terraform_state -target=aws_iam_openid_connect_provider.github_actions`
+   then a full `terraform apply` (needs `TF_VAR_state_bucket_name` and the
+   GitHub App env vars, see Authentication). This creates the bucket, the
+   OIDC provider and this repo's role pair. Then add the empty `backend "s3"
+   {}` init flags below and run `terraform init -migrate-state` to move
+   that local state into the bucket it just created. (Only needed for a
+   brand-new account — the live account was migrated per ADR-0026.)
+2. Note the outputs: `state_bucket` and `infra_terraform_role_arns`.
 3. **Settings → Secrets and variables → Actions → Variables**, add:
    - `AWS_REGION`
    - `TF_STATE_BUCKET` — `state_bucket` output
-   - `TF_AWS_PLAN_ROLE_ARN` — `role_arns["infra-terraform"].plan` output
-   - `TF_AWS_APPLY_ROLE_ARN` — `role_arns["infra-terraform"].apply` output
+   - `TF_AWS_PLAN_ROLE_ARN` — `infra_terraform_role_arns.plan` output
+   - `TF_AWS_APPLY_ROLE_ARN` — `infra_terraform_role_arns.apply` output
 
 No AWS secrets are needed — auth is OIDC role assumption, not static keys.
 `TF_STATE_BUCKET` doubles as `ci-roles.tf`'s `state_bucket_name` input (see
@@ -236,7 +254,7 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     this is the job that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
-    with an explicit `Deny` (in `bootstrap/main.tf`) blocking it from ever
+    with an explicit `Deny` (in `state-backend.tf`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
@@ -290,6 +308,6 @@ other repo this org manages ([ADR-0023](docs/adr/0023-manage-infra-terraform-rep
 It takes effect on this repo's own first `terraform apply`, not a manual
 Settings step.
 
-Once `bootstrap/` has run and the variables above are set, no further setup
+Once the first apply has run and the variables above are set, no further setup
 is needed — the first `terraform apply` against the new backend starts from
 an empty state and creates everything (including this repo's own settings).
