@@ -65,7 +65,9 @@ module "tplink_omada_sdk_for_go" {
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
 
-  required_approving_review_count = 0
+  policy = {
+    required_approving_review_count = 0
+  }
 
   # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
   # doesn't have the Pages repository permission, so `terraform apply` fails
@@ -138,7 +140,9 @@ module "software_factory" {
   description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
   visibility  = "public"
   topics      = ["infrastructure", "software-factory"]
-  auto_init   = false # History arrives by push, so no initial commit.
+  policy = {
+    auto_init = false # History arrives by push, so no initial commit.
+  }
 }
 
 module "gitops" {
@@ -151,9 +155,11 @@ module "gitops" {
   topics      = ["infrastructure"]
 
   # Adopted legacy, but already trimmed down from the profile.
-  has_wiki               = false
-  allow_rebase_merge     = false
-  delete_branch_on_merge = true
+  policy = {
+    has_wiki               = false
+    allow_rebase_merge     = false
+    delete_branch_on_merge = true
+  }
 }
 
 module "homeassistant_iac" {
@@ -166,8 +172,10 @@ module "homeassistant_iac" {
   topics      = ["infrastructure", "home-assistant", "terraform", "iac"]
 
   # profile terraform_iac (0 reviews: solo-maintained today), plus:
-  has_projects       = true
-  allow_merge_commit = true
+  policy = {
+    has_projects       = true
+    allow_merge_commit = true
+  }
 }
 
 module "ai_tools" {

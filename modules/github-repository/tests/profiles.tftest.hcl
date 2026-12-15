@@ -94,10 +94,12 @@ run "overrides_beat_profile" {
   command = plan
 
   variables {
-    profile                = "adopted_legacy"
-    has_wiki               = false
-    allow_rebase_merge     = false
-    delete_branch_on_merge = true
+    profile = "adopted_legacy"
+    policy = {
+      has_wiki               = false
+      allow_rebase_merge     = false
+      delete_branch_on_merge = true
+    }
   }
 
   assert {
@@ -117,9 +119,11 @@ run "override_on_terraform_iac" {
   command = plan
 
   variables {
-    profile            = "terraform_iac"
-    has_projects       = true
-    allow_merge_commit = true
+    profile = "terraform_iac"
+    policy = {
+      has_projects       = true
+      allow_merge_commit = true
+    }
   }
 
   assert {
@@ -136,12 +140,54 @@ run "override_can_disable_protection" {
   command = plan
 
   variables {
-    enable_branch_protection = false
+    policy = {
+      enable_branch_protection = false
+    }
   }
 
   assert {
     condition     = length(github_branch_protection.default) == 0
     error_message = "enable_branch_protection = false must beat the standard profile"
+  }
+}
+
+# A null attribute inside policy is "not set": the profile value wins.
+run "null_policy_attribute_uses_profile" {
+  command = plan
+
+  variables {
+    profile = "adopted_legacy"
+    policy = {
+      has_wiki           = null
+      allow_merge_commit = false
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository.this.has_wiki == true &&
+      github_repository.this.allow_merge_commit == false
+    )
+    error_message = "null policy attribute must fall back to the profile; a set one must still override"
+  }
+}
+
+run "policy_review_count_and_checks_override" {
+  command = plan
+
+  variables {
+    policy = {
+      required_approving_review_count = 0
+      required_status_checks          = ["Plan"]
+    }
+  }
+
+  assert {
+    condition = (
+      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 0 &&
+      toset(github_branch_protection.default[0].required_status_checks[0].contexts) == toset(["Plan"])
+    )
+    error_message = "policy review count / status checks must override the profile"
   }
 }
 
