@@ -86,7 +86,8 @@ jobs:
           [ "${state}" = "OPEN" ] || reasons+=("this PR is not open")
           [ "${cross}" = "false" ] || reasons+=("fork PRs cannot plan (no OIDC access)")
           [ "${tf}" -gt 0 ] || reasons+=("this PR changes no Terraform files, so it needs no plan lock")
-          reason="$(IFS=';'; echo "${reasons[*]}" | sed 's/;/; /g')"
+          reason=""
+          for r in "${reasons[@]}"; do reason="${reason:+${reason}; }${r}"; done
           if [ -n "${reason}" ]; then
             echo "ok=false" >> "${GITHUB_OUTPUT}"
             gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" --body "\`/plan\` ignored: ${reason}."
