@@ -34,12 +34,12 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0020](0020-modularize-ci-roles.md) | Modularize per-repo CI IAM role generation into `modules/aws/tf-iams` | Accepted — amends 0019 |
 | [0021](0021-migrate-plan-apply-actions-to-shared-repo.md) | Migrate `terraform-pr.yml`/`terraform-apply.yml`'s composite actions to NerdIT-Tech/.github | Accepted |
 | [0022](0022-github-app-installation-repo-access.md) | Manage GitHub App installation repository access, not App creation | Superseded by 0043 |
-| [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted |
+| [0023](0023-manage-infra-terraform-repo-via-normal-pipeline.md) | Manage infra-terraform's own repo via the normal pipeline, not a bootstrap | Accepted — amended by 0046 |
 | [0024](0024-plan-runs-on-every-pr.md) | `terraform-pr.yml` runs on every PR so the required `Plan` check always reports | Accepted — supersedes 0015 |
 | [0026](0026-merge-bootstrap-into-main-state.md) | Merge bootstrap/ into the main config and state | Accepted |
 | [0027](0027-own-ci-roles-via-tf-iams.md) | infra-terraform's own CI role pair uses `modules/aws/tf-iams` | Accepted — amends 0019, 0026 |
 | [0028](0028-trust-root-file-structure.md) | Hand-applied resources live in `trust-root.tf` | Accepted — amends 0026, 0027 (file name) |
-| [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009 |
+| [0029](0029-repo-module-owns-policy-via-profiles.md) | The repository module owns org policy via a `profile` argument | Accepted — extends 0009; amended (`allow_auto_merge`) |
 | [0030](0030-repo-identity-by-module-output.md) | Repository identity is referenced through module outputs, not name strings | Accepted — extends 0009, 0020, 0022 |
 | [0031](0031-ci-role-config-is-a-local.md) | CI role-pair configuration is a local in `ci-roles.tf`, not a variable | Accepted — refines 0020, 0030 |
 | [0032](0032-tf-iams-single-role-definition.md) | tf-iams generates plan and apply roles from one definition | Accepted — extends 0020, 0027 |
@@ -52,3 +52,8 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0041](0041-tf-iams-config-keys-derived-from-locals.md) | tf-iams `config` validations derive from the key locals | Accepted — amends 0036 |
 | [0042](0042-repo-module-owns-ci-identity.md) | The repository module owns its CI role pair through an optional `ci` object | Accepted — extends 0009, 0030, 0031; reopens 0019/0031 file choice |
 | [0043](0043-delete-github-app-installation-module.md) | Delete the uncalled `github-app-installation` module | Accepted — supersedes 0022 |
+| [0044](0044-oidc-trust-contract-checked-offline.md) | infra-terraform's OIDC trust facts are checked against its workflows offline | Accepted — extends 0039, 0012, 0018, 0036 |
+| [0045](0045-rulesets-replace-branch-protection-and-org-objects.md) | Declare every org object; rulesets replace classic branch protection | Accepted — extends 0023, 0029; amends 0001 |
+| [0046](0046-archive-on-destroy-and-plan-destroy-gate.md) | Archive repositories on destroy and gate repository deletes in the plan | Accepted — amends 0023 |
+| [0047](0047-separate-concurrency-groups-for-plan-apply-drift.md) | Plan, apply and drift run in separate concurrency groups | Accepted — amends 0010, 0039 |
+| [0048](0048-keep-admin-bypass-on-infra-terraform-main.md) | Keep the organization-admin bypass on infra-terraform's `main` | Accepted — extends 0045, 0023 |

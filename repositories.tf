@@ -29,6 +29,22 @@ module "infra_terraform" {
 
   # profile terraform_iac: 0 reviews because solo-maintained today; set
   # required_approving_review_count when a second reviewer is added.
+
+  # Live objects adopted via imports.tf (ADR-0045). Role ARNs come from the
+  # trust root; the apply ARN lives in the production environment's own
+  # variables, which this repo does not manage yet.
+  environments = {
+    production = {}
+  }
+  actions_variables = {
+    AWS_REGION                    = "us-east-1"
+    TF_AWS_PLAN_ROLE_ARN          = module.infra_terraform_roles.plan_role_arn
+    TF_GITHUB_APP_CLIENT_ID       = "Iv23lir23rtj92hugF9J"
+    TF_GITHUB_APP_ID              = "4336284"
+    TF_GITHUB_APP_INSTALLATION_ID = "147527608"
+    TF_GITHUB_PLAN_APP_CLIENT_ID  = "Iv23liQjKwysEd7F3qNI"
+    TF_STATE_BUCKET               = aws_s3_bucket.terraform_state.id
+  }
 }
 
 module "servicenow_sdk_for_go" {
@@ -80,6 +96,10 @@ module "tplink_omada_sdk_for_go" {
   enable_pages = false
   # (no-op comment: forces a fresh CI plan against current state, since
   # main's terraform-apply.yml run for #64 failed partway through)
+
+  environments = {
+    github-pages = { deployment_branches = { patterns = ["main"] } }
+  }
 }
 
 module "terraform_provider_omada" {
@@ -89,6 +109,11 @@ module "terraform_provider_omada" {
   description = "Terraform provider for the TP-Link Omada Controller API, built on tplink-omada-sdk-for-go." # TODO: confirm/edit description
   visibility  = "public"
   topics      = ["terraform-provider", "omada", "tplink", "go", "golang"]
+
+  # dependabot-merge.yml runs `gh pr merge --auto --squash` (#71).
+  policy = {
+    allow_auto_merge = true
+  }
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
@@ -102,6 +127,11 @@ module "pkg_linux" {
   profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
+
+  environments = {
+    github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
+    production   = {}
+  }
 }
 
 module "secret_lifecycle_orchestrator" {
@@ -131,6 +161,15 @@ module "devcontainer_features" {
   description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
   visibility  = "public"
   topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
+
+  environments = {
+    factory-agent   = {}
+    factory-publish = {}
+  }
+  actions_variables = {
+    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
+    RELEASER_APP_ID  = "4823850"
+  }
 }
 
 module "software_factory" {
@@ -142,6 +181,14 @@ module "software_factory" {
   topics      = ["infrastructure", "software-factory"]
   policy = {
     auto_init = false # History arrives by push, so no initial commit.
+  }
+
+  environments = {
+    factory-agent   = {}
+    factory-publish = {}
+  }
+  actions_variables = {
+    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
   }
 }
 
@@ -182,13 +229,13 @@ module "gitops" {
       apply_environment = "homelab"
     }
   }
-}
 
-# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0042): same
-# resources, new address, so the plan must show no create/destroy.
-moved {
-  from = module.ci_roles["gitops"]
-  to   = module.gitops.module.ci[0]
+  # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` below.
+  # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
+  # plain variable and belongs in a secret (ADR-0045).
+  environments = {
+    homelab = {}
+  }
 }
 
 module "homeassistant_iac" {

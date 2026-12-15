@@ -1,0 +1,31 @@
+name: Destroy gate
+
+# Table tests for the repository-destroy gate (ADR-0046) that
+# terraform-pr.yml and terraform-apply.yml run against every plan.
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/check-no-destroy.py"
+      - ".github/scripts/test_check_no_destroy.py"
+      - ".github/workflows/destroy-gate.yml"
+
+concurrency:
+  group: destroy-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test destroy gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run table tests
+        run: python3 .github/scripts/test_check_no_destroy.py
