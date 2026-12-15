@@ -1,6 +1,6 @@
 # ADR-0029: The repository module owns org policy via a `profile` argument
 
-**Status:** Accepted — extends 0009
+**Status:** Accepted — extends 0009; amended 2026-12-15 (eleventh knob)
 **Date:** 2026-12-15
 
 ## Context
@@ -67,3 +67,10 @@ zero plan diff for every existing repo. `lifecycle { prevent_destroy }` and
   the override precedence offline (mock provider, plan only). Update it with
   any profile change.
 - Superseding ADR-0009 is not needed: one module call per repo still holds.
+
+## Amendment (2026-12-15): `allow_auto_merge`
+
+An eleventh knob, `allow_auto_merge`, is `false` in all three profiles and
+overridable through `policy` like the others (#71). The profile tables above
+are otherwise unchanged. `terraform-provider-omada` sets it to `true` because
+its `dependabot-merge.yml` runs `gh pr merge --auto --squash`.
