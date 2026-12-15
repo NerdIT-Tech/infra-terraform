@@ -53,3 +53,4 @@ history — see ADR-0004 for an example of amending ADR-0003.
 | [0042](0042-repo-module-owns-ci-identity.md) | The repository module owns its CI role pair through an optional `ci` object | Accepted — extends 0009, 0030, 0031; reopens 0019/0031 file choice |
 | [0043](0043-delete-github-app-installation-module.md) | Delete the uncalled `github-app-installation` module | Accepted — supersedes 0022 |
 | [0044](0044-oidc-trust-contract-checked-offline.md) | infra-terraform's OIDC trust facts are checked against its workflows offline | Accepted — extends 0039, 0012, 0018, 0036 |
+| [0045](0045-rulesets-replace-branch-protection-and-org-objects.md) | Declare every org object; rulesets replace classic branch protection | Accepted — extends 0023, 0029; amends 0001 |

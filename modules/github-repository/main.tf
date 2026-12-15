@@ -109,28 +109,124 @@ resource "github_repository_pages" "this" {
   build_type = "workflow"
 }
 
-resource "github_branch_protection" "default" {
+# Default-branch protection as a repository ruleset (ADR-0045), replacing
+# classic branch protection. Each profile knob maps one-to-one: review count
+# -> pull_request, status checks -> required_status_checks (strict), enable
+# flag -> count. enforce_admins = false keeps the classic behaviour of letting
+# organization admins bypass.
+resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
 
-  repository_id = github_repository.this.node_id
-  pattern       = var.default_branch
+  repository  = github_repository.this.name
+  name        = var.default_branch
+  target      = "branch"
+  enforcement = "active"
 
-  enforce_admins         = var.enforce_admins
-  require_signed_commits = var.require_signed_commits
-
-  required_pull_request_reviews {
-    required_approving_review_count = local.effective.required_approving_review_count
-    require_code_owner_reviews      = var.require_code_owner_reviews
-  }
-
-  dynamic "required_status_checks" {
-    for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
-
-    content {
-      strict   = true
-      contexts = local.effective.required_status_checks
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
     }
   }
+
+  dynamic "bypass_actors" {
+    for_each = var.enforce_admins ? [] : [1]
+
+    content {
+      actor_id    = 1 # organization admin role
+      actor_type  = "OrganizationAdmin"
+      bypass_mode = "always"
+    }
+  }
+
+  rules {
+    deletion         = true
+    non_fast_forward = true
+
+    required_signatures = var.require_signed_commits
+
+    pull_request {
+      required_approving_review_count = local.effective.required_approving_review_count
+      require_code_owner_review       = var.require_code_owner_reviews
+    }
+
+    dynamic "required_status_checks" {
+      for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
+
+      content {
+        strict_required_status_checks_policy = true
+
+        dynamic "required_check" {
+          for_each = toset(local.effective.required_status_checks)
+
+          content {
+            context = required_check.value
+          }
+        }
+      }
+    }
+  }
+}
+
+# Environments (ADR-0045). Keyed by environment name; none by default.
+resource "github_repository_environment" "this" {
+  for_each = var.environments
+
+  repository          = github_repository.this.name
+  environment         = each.key
+  wait_timer          = each.value.wait_timer
+  prevent_self_review = each.value.prevent_self_review
+
+  dynamic "reviewers" {
+    for_each = length(each.value.reviewer_users) + length(each.value.reviewer_teams) > 0 ? [1] : []
+
+    content {
+      users = each.value.reviewer_users
+      teams = each.value.reviewer_teams
+    }
+  }
+
+  dynamic "deployment_branch_policy" {
+    for_each = each.value.deployment_branches == null ? [] : [each.value.deployment_branches]
+
+    content {
+      protected_branches     = deployment_branch_policy.value.protected_branches
+      custom_branch_policies = length(deployment_branch_policy.value.patterns) > 0
+    }
+  }
+}
+
+locals {
+  environment_branch_patterns = merge([
+    for env, cfg in var.environments : {
+      for p in(cfg.deployment_branches == null ? [] : cfg.deployment_branches.patterns) : "${env}/${p}" => { environment = env, pattern = p }
+    }
+  ]...)
+
+  # The CI role ARNs the plan/apply workflows read (ADR-0042). Derived, so
+  # they cannot be mistyped or go stale; var.actions_variables may not set them.
+  ci_variables = var.ci == null ? {} : {
+    TF_AWS_PLAN_ROLE_ARN  = module.ci[0].plan_role_arn
+    TF_AWS_APPLY_ROLE_ARN = module.ci[0].apply_role_arn
+  }
+
+  actions_variables = merge(var.actions_variables, local.ci_variables)
+}
+
+resource "github_repository_environment_deployment_policy" "this" {
+  for_each = local.environment_branch_patterns
+
+  repository     = github_repository.this.name
+  environment    = github_repository_environment.this[each.value.environment].environment
+  branch_pattern = each.value.pattern
+}
+
+resource "github_actions_variable" "this" {
+  for_each = local.actions_variables
+
+  repository    = github_repository.this.name
+  variable_name = each.key
+  value         = each.value
 }
 
 # Optional AWS CI role pair for this repo (ADR-0042). The repo's identity

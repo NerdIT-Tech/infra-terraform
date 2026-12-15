@@ -1,4 +1,4 @@
-# ADR-0044: infra-terraform's OIDC trust facts are checked against its workflows offline
+# ADR-0045: infra-terraform's OIDC trust facts are checked against its workflows offline
 
 **Status:** Accepted — extends 0039, 0012, 0018, 0036
 **Date:** 2026-12-15

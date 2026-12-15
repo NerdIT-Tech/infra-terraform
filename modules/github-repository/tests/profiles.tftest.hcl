@@ -27,11 +27,11 @@ run "standard_is_default" {
 
   assert {
     condition = (
-      length(github_branch_protection.default) == 1 &&
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 1 &&
-      length(github_branch_protection.default[0].required_status_checks) == 0
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 1 &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks) == 0
     )
-    error_message = "standard profile branch protection changed"
+    error_message = "standard profile default-branch ruleset changed"
   }
 }
 
@@ -56,8 +56,8 @@ run "adopted_legacy" {
   }
 
   assert {
-    condition     = length(github_branch_protection.default) == 0
-    error_message = "adopted_legacy must not enable branch protection"
+    condition     = length(github_repository_ruleset.default) == 0
+    error_message = "adopted_legacy must not enable default-branch ruleset"
   }
 }
 
@@ -81,11 +81,11 @@ run "terraform_iac" {
 
   assert {
     condition = (
-      length(github_branch_protection.default) == 1 &&
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 0 &&
-      toset(github_branch_protection.default[0].required_status_checks[0].contexts) == toset(["Plan", "Lint PR title"])
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint PR title"])
     )
-    error_message = "terraform_iac branch protection changed"
+    error_message = "terraform_iac default-branch ruleset changed"
   }
 }
 
@@ -130,7 +130,7 @@ run "override_on_terraform_iac" {
     condition = (
       github_repository.this.has_projects == true &&
       github_repository.this.allow_merge_commit == true &&
-      length(github_branch_protection.default) == 1
+      length(github_repository_ruleset.default) == 1
     )
     error_message = "override on terraform_iac mis-resolved"
   }
@@ -146,7 +146,7 @@ run "override_can_disable_protection" {
   }
 
   assert {
-    condition     = length(github_branch_protection.default) == 0
+    condition     = length(github_repository_ruleset.default) == 0
     error_message = "enable_branch_protection = false must beat the standard profile"
   }
 }
@@ -184,8 +184,8 @@ run "policy_review_count_and_checks_override" {
 
   assert {
     condition = (
-      github_branch_protection.default[0].required_pull_request_reviews[0].required_approving_review_count == 0 &&
-      toset(github_branch_protection.default[0].required_status_checks[0].contexts) == toset(["Plan"])
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan"])
     )
     error_message = "policy review count / status checks must override the profile"
   }
@@ -282,4 +282,149 @@ run "ci_config_must_not_set_repo_name" {
   }
 
   expect_failures = [var.ci]
+}
+
+# Ruleset details (ADR-0044): protects the default branch, active, blocks
+# deletion and force-push, lets org admins bypass unless enforce_admins.
+run "ruleset_protects_default_branch" {
+  command = plan
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].target == "branch" &&
+      github_repository_ruleset.default[0].enforcement == "active" &&
+      github_repository_ruleset.default[0].rules[0].deletion == true &&
+      github_repository_ruleset.default[0].rules[0].non_fast_forward == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "ruleset must be active, block deletion and force-push, and let org admins bypass by default"
+  }
+}
+
+run "enforce_admins_removes_bypass" {
+  command = plan
+
+  variables {
+    enforce_admins = true
+  }
+
+  assert {
+    condition     = length(github_repository_ruleset.default[0].bypass_actors) == 0
+    error_message = "enforce_admins = true must leave the ruleset with no bypass actors"
+  }
+}
+
+# Environments and variables (ADR-0044) default to none.
+run "environments_and_variables_default_to_none" {
+  command = plan
+
+  assert {
+    condition     = length(github_repository_environment.this) == 0 && length(github_actions_variable.this) == 0
+    error_message = "no environments or variables unless the caller supplies them"
+  }
+}
+
+run "environments_created_from_input" {
+  command = plan
+
+  variables {
+    environments = {
+      production = {}
+      github-pages = {
+        deployment_branches = { patterns = ["main", "gh-pages"] }
+      }
+      approved = {
+        prevent_self_review = true
+        reviewer_users      = [64753032]
+        deployment_branches = { protected_branches = true }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      toset(keys(github_repository_environment.this)) == toset(["production", "github-pages", "approved"]) &&
+      length(github_repository_environment.this["production"].deployment_branch_policy) == 0 &&
+      github_repository_environment.this["github-pages"].deployment_branch_policy[0].custom_branch_policies == true &&
+      github_repository_environment.this["approved"].deployment_branch_policy[0].protected_branches == true &&
+      github_repository_environment.this["approved"].prevent_self_review == true &&
+      length(github_repository_environment.this["approved"].reviewers) == 1
+    )
+    error_message = "environments must be created from the map with their reviewers and branch policy"
+  }
+
+  assert {
+    condition     = toset(keys(github_repository_environment_deployment_policy.this)) == toset(["github-pages/main", "github-pages/gh-pages"])
+    error_message = "one deployment policy per custom branch pattern"
+  }
+}
+
+run "environment_needs_exactly_one_branch_rule" {
+  command = plan
+
+  variables {
+    environments = {
+      bad = { deployment_branches = {} }
+    }
+  }
+
+  expect_failures = [var.environments]
+}
+
+run "actions_variables_created_from_input" {
+  command = plan
+
+  variables {
+    actions_variables = { AWS_REGION = "us-east-1" }
+  }
+
+  assert {
+    condition     = github_actions_variable.this["AWS_REGION"].value == "us-east-1" && length(github_actions_variable.this) == 1
+    error_message = "actions_variables must become repository variables"
+  }
+}
+
+run "invalid_variable_name_rejected" {
+  command = plan
+
+  variables {
+    actions_variables = { "1BAD" = "x" }
+  }
+
+  expect_failures = [var.actions_variables]
+}
+
+run "role_arn_variables_derived_from_ci" {
+  command = plan
+
+  variables {
+    actions_variables = { AWS_REGION = "us-east-1" }
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config            = { state_keys = ["t/terraform.tfstate"] }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(github_actions_variable.this)) == toset(["AWS_REGION", "TF_AWS_PLAN_ROLE_ARN", "TF_AWS_APPLY_ROLE_ARN"])
+    error_message = "role ARN variables must be created alongside the user's, from the ci role pair"
+  }
+}
+
+run "role_arn_variable_collision_rejected" {
+  command = plan
+
+  variables {
+    actions_variables = { TF_AWS_PLAN_ROLE_ARN = "arn:aws:iam::1:role/x" }
+    ci = {
+      github_owner      = "NerdIT-Tech"
+      oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      state_bucket_arn  = "arn:aws:s3:::state-bucket"
+      config            = { state_keys = ["t/terraform.tfstate"] }
+    }
+  }
+
+  expect_failures = [var.actions_variables]
 }
