@@ -14,3 +14,9 @@ A PR comment, from someone with write access, that takes the plan lock for that 
 
 **`/unlock`**
 A PR comment, from someone with write access, that force-releases the plan lock whoever holds it. For abandoned or wedged locks.
+
+**Operator user**
+The IAM user a human signs in to the AWS console with instead of root. Its only permission is assuming the read-only role, with MFA. Terraform never holds its password, access keys, or MFA device.
+
+**Read-only role**
+The IAM role, `read-only` by default, that the operator user switches to. It trusts only the operator user, with MFA, and carries only the AWS managed `ReadOnlyAccess` policy.
