@@ -133,28 +133,26 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Say who holds the lock
-        if: steps.acquire.outcome == 'success' && steps.acquire.outputs.status == 'other'
-        env:
-          HOLDER: ${{ steps.acquire.outputs.holder }}
-          HOLDER_ACTOR: ${{ steps.acquire.outputs.holder-actor }}
+      # Fail loudly rather than do nothing when an acquire release older than
+      # v1.1.0 returns no `acquired` decision.
+      - name: Require a plan-lock decision
+        if: steps.acquire.outcome == 'success' && steps.acquire.outputs.acquired != 'true' && steps.acquire.outputs.acquired != 'false'
         run: |
-          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-            --body "\`/plan\` refused: locked by #${HOLDER} (@${HOLDER_ACTOR}). Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
-
-      - name: Fail when the lock was not taken
-        if: steps.acquire.outcome == 'success' && !contains(fromJSON('["acquired","self","other"]'), steps.acquire.outputs.status)
-        env:
-          STATUS: ${{ steps.acquire.outputs.status }}
-        run: |
-          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
-            --body "\`/plan\` could not take the plan lock (status: ${STATUS:-unknown}). Try again."
+          echo "::error::terraform-plan-lock-acquire returned no acquired decision; it needs v1.1.0 or later."
           exit 1
+
+      # The acquire action writes the reply: who holds the lock, and when to
+      # comment `/plan` or `/unlock`.
+      - name: Say who holds the lock
+        if: steps.acquire.outputs.acquired == 'false'
+        env:
+          MESSAGE: ${{ steps.acquire.outputs.message }}
+        run: gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" --body "${MESSAGE}"
 
       # Everything below runs only for a PR that now holds the lock.
       - name: Find the PR's plan run
         id: find
-        if: contains(fromJSON('["acquired","self"]'), steps.acquire.outputs.status)
+        if: steps.acquire.outputs.acquired == 'true'
         env:
           SHA: ${{ steps.pr.outputs.sha }}
         run: |
@@ -192,9 +190,10 @@ jobs:
           gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --body "Plan lock taken, but the \`Terraform PR\` run is still in progress. Re-run it when it finishes."
 
-      # Already planned under this lock: nothing to redo. A new commit
-      # re-plans automatically.
+      # Already planned under this lock (`self`: held before this `/plan`):
+      # nothing to redo. A new commit re-plans automatically.
       - name: Say the plan is already up to date
+        id: up-to-date
         if: steps.wait.outputs.status == 'completed' && steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success'
         run: |
           gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
@@ -203,7 +202,7 @@ jobs:
       # Re-run the PR's own `Plan` workflow run: the plan then executes under
       # the pull_request trust, and now finds the lock held by this PR.
       - name: Re-run the plan
-        if: steps.wait.outputs.status == 'completed' && !(steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success')
+        if: steps.wait.outputs.status == 'completed' && steps.up-to-date.outcome == 'skipped'
         env:
           RUN_ID: ${{ steps.find.outputs.run-id }}
         run: gh run rerun "${RUN_ID}" --repo "${GITHUB_REPOSITORY}"
