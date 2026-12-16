@@ -36,7 +36,7 @@ to the code it explains, or leave it to the commit message and PR.
 | [0002](0002-plan-gated-apply.md) | Every apply runs a reviewed, frozen plan behind an approval gate |
 | [0003](0003-state-and-trust-root.md) | State lives in S3; the trust root is hand-applied |
 | [0004](0004-ci-role-trust.md) | Each repo gets its own OIDC-trusted plan and apply roles |
-| [0005](0005-repository-module-and-profiles.md) | Every repo and org object is declared; one module call per repo |
+| [0005](0005-repository-module-and-profiles.md) | Every repo and org object is declared; one list entry per repo |
 | [0006](0006-repository-destroy-gate.md) | Repository deletes are archived and gated in the plan |
 | [0007](0007-shared-composite-actions.md) | The Terraform pipeline uses NerdIT-Tech/.github's composite actions |
 | [0008](0008-admin-bypass-and-break-glass.md) | Only a break-glass owner can bypass infra-terraform's `main` ruleset |

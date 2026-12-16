@@ -2,8 +2,8 @@
 """Fail if a Terraform plan deletes a GitHub repository without opt-in.
 
 ADR-0006 / issue #136: `prevent_destroy` is a lifecycle rule inside the
-resource's own configuration, so it vanishes when a `module` block is removed
-or renamed -- the plan then shows a plain destroy. This reads
+resource's own configuration, so it vanishes when a repository's entry in
+`local.repositories` (repositories.tf) is removed or renamed -- the plan then shows a plain destroy. This reads
 `terraform show -json <plan>` and fails when any protected resource has a
 `delete` action (a replacement counts: it lists `delete` too), unless the pull
 request carries the opt-in label. The label is read live from the API, not
@@ -49,7 +49,7 @@ def evaluate(plan, labels, label=DEFAULT_LABEL):
         return 0, f"Repository destroys approved by the '{label}' label:\n{listing}"
     return 1, (
         f"The plan deletes GitHub repositories:\n{listing}\n"
-        "If a module block was removed or renamed by accident, restore it (or add a "
+        "If a repository entry was removed or renamed by accident, restore it (or add a "
         "moved {} block). If the deletion is intended, add the "
         f"'{label}' label to the pull request and re-run this job."
     )
@@ -62,7 +62,11 @@ def main(argv=None):
     ap.add_argument("--label", default=DEFAULT_LABEL)
     args = ap.parse_args(argv)
 
-    raw = sys.stdin.read() if args.plan == "-" else open(args.plan).read()
+    if args.plan == "-":
+        raw = sys.stdin.read()
+    else:
+        with open(args.plan) as f:
+            raw = f.read()
     plan = json.loads(raw)
 
     labels = set()

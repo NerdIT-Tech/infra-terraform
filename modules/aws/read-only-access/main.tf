@@ -3,11 +3,15 @@
 # console password and enroll its MFA device by hand, as root, after the first
 # apply.
 
-# Every ARN is built from the inputs, not read off a resource, so managed_arns
-# is known at plan time and trust-root.tf can grant CI exactly these ARNs.
+# Every ARN is built from the inputs, not read off a resource, so
+# manager_grant is known at plan time and grants CI exactly these ARNs.
 locals {
   user_arn = "arn:aws:iam::${var.account_id}:user/${var.operator_user_name}"
   role_arn = "arn:aws:iam::${var.account_id}:role/${var.role_name}"
+
+  # The role's only managed policy. manager_grant lets CI attach this ARN and
+  # no other.
+  read_only_access_policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 }
 
 data "aws_iam_policy_document" "trust" {
@@ -74,5 +78,5 @@ resource "aws_iam_user_policy" "assume_read_only" {
 # next apply detaches it.
 resource "aws_iam_role_policy_attachments_exclusive" "read_only" {
   role_name   = aws_iam_role.read_only.name
-  policy_arns = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
+  policy_arns = [local.read_only_access_policy_arn]
 }

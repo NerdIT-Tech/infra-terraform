@@ -1,10 +1,9 @@
 ---
 name: add-repository
 description: >-
-  Adds a GitHub repository to Terraform: a module block in repositories.tf using a profile and only
-  the policy overrides it needs, the engineering team's access in teams.tf, and an import when the
-  repository already exists. Checks with fmt, validate, and tflint, then hands off to
-  commit-push-pr. Use when the user asks to "add a repository", "manage repo X with Terraform", or
+  Adds a GitHub repository to Terraform: an entry in the repository list in repositories.tf using a
+  profile and only the policy overrides it needs, and an import when the repository already exists.
+  Checks with fmt, validate, and tflint, then hands off to commit-push-pr. Use when the user asks to "add a repository", "manage repo X with Terraform", or
   "create a new repo in infra-terraform".
 ---
 
@@ -23,10 +22,9 @@ README wins; fix this file.
      procedure.
   2. [`modules/github-repository/variables.tf`](../../../modules/github-repository/variables.tf):
      `profile`, the `policy` override object, and every other argument.
-  3. [`repositories.tf`](../../../repositories.tf): existing blocks to copy
-     the style from.
-  4. [`teams.tf`](../../../teams.tf): `local.engineering_repositories`.
-  5. [`imports.tf`](../../../imports.tf): only when the repository already
+  3. [`repositories.tf`](../../../repositories.tf): existing entries in
+     `local.repositories` to copy the style from.
+  4. [`imports.tf`](../../../imports.tf): only when the repository already
      exists.
 
 ## Process
@@ -35,30 +33,27 @@ README wins; fix this file.
    `adopted_legacy` for an existing one adopted as it is, or `terraform_iac`
    for a repository gated by its own plan pipeline. Set in `policy` only
    what differs from the profile.
-2. Add the module block to `repositories.tf`. The module name is the
-   repository name in snake_case (`servicenow-sdk-for-go` becomes
-   `servicenow_sdk_for_go`). Use topics, not name prefixes, to group
-   repositories.
-3. Add `module.<name>.name` to `local.engineering_repositories` in
-   `teams.tf`. Refer to the repository by that output everywhere, never by
-   a string.
-4. If the repository already exists, add an import block to `imports.tf`
+2. Add an entry to `local.repositories` in `repositories.tf`, keyed by the
+   repository name (`"servicenow-sdk-for-go"`). Use topics, not name
+   prefixes, to group repositories. The engineering team's access in
+   `teams.tf` follows the list, so don't edit `teams.tf`. Elsewhere, refer to
+   the repository as `module.repository["<name>"].name`, never as a string.
+3. If the repository already exists, add an import block to `imports.tf`
    and follow the rules in that file's header comment. Without it, the plan
    tries to create a repository that's already there:
    ```hcl
    import {
-     to = module.<module_name>.github_repository.this
+     to = module.repository["<repository-name>"].github_repository.this
      id = "<repository-name>"
    }
    ```
    Once the apply lands and a later plan is clean, delete the block.
-5. Hand off to `commit-push-pr`. A typical title is
+4. Hand off to `commit-push-pr`. A typical title is
    `feat(github): #<n> add the <name> repository`.
 
 ## Output
 
-The changed `repositories.tf`, `teams.tf`, and, for an existing
-repository, `imports.tf`.
+The changed `repositories.tf` and, for an existing repository, `imports.tf`.
 
 ## Check
 

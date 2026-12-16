@@ -127,7 +127,7 @@ data "aws_iam_policy_document" "trust" {
 resource "aws_iam_role" "this" {
   for_each = local.roles
 
-  name               = "${local.config.repo_name}-${each.value.role_suffix}"
+  name               = local.role_names[each.key]
   assume_role_policy = data.aws_iam_policy_document.trust[each.key].json
 }
 

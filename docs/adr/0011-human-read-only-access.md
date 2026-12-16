@@ -11,8 +11,10 @@
   policy.
 - The module call lives outside `trust-root.tf`, so CI's normal plan-gated
   pipeline (ADR-0002) applies it.
-- `trust-root.tf` grants CI's apply role IAM actions on exactly the ARNs in
-  the module's `managed_arns` output, never on a wildcard or glob.
+- The module builds the grant that lets CI manage its user and role, as its
+  `manager_grant` output. Every Allow names the exact user or role ARN, never
+  a wildcard or glob. `trust-root.tf` attaches the grant to CI's role pair, so
+  changing it still needs a hand-apply.
 - The apply role may attach or detach a policy on the read-only role only when
   `iam:PolicyARN` is `ReadOnlyAccess`. An explicit deny blocks every other
   policy ARN.
@@ -39,13 +41,14 @@ Credentials in Terraform would land in state and plan output.
 ## Tripwires
 
 - These are security invariants, alongside `DenySelfModification`
-  (ADR-0004). Keep them whenever the apply role's IAM policy changes:
-  - The exact-ARN scope from `managed_arns`.
+  (ADR-0004), and the module's tests pin each one. Keep them whenever the
+  apply role's IAM policy changes:
+  - The exact-ARN scope of `manager_grant`.
   - The `ReadOnlyAccess`-only `iam:PolicyARN` condition and its explicit deny.
   - The denies on login profiles, access keys, MFA devices, and group
     membership for the operator user.
-- Adding an operator or renaming the user or role changes `managed_arns`,
-  which needs a hand-apply of `trust-root.tf` before CI can apply the module.
+- Adding an operator, renaming the user or role, or removing the module
+  changes the grant `trust-root.tf` attaches, which needs a hand-apply.
 - Neither name may match `*-plan` or `*-apply`. The module validates this.
 - `ReadOnlyAccess` can read every repo's state objects. If state ever holds
   secrets, deny `s3:GetObject` on the state bucket to the read-only role.

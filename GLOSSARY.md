@@ -20,3 +20,6 @@ The IAM user a human signs in to the AWS console with instead of root. Its only 
 
 **Read-only role**
 The IAM role, `read-only` by default, that the operator user switches to. It trusts only the operator user, with MFA, and carries only the AWS managed `ReadOnlyAccess` policy.
+
+**Repository list**
+`local.repositories` in `repositories.tf`: one entry per managed GitHub repository, keyed by repository name. One `module "repository"` call creates each entry's repository, and the team grants and the `ci_role_arns` output read the same list.
