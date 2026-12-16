@@ -215,9 +215,9 @@ assuming one of two IAM roles defined in `trust-root.tf`:
    - `TF_AWS_APPLY_ROLE_ARN` — `infra_terraform_role_arns.apply` output
 
 No AWS secrets are needed — auth is OIDC role assumption, not static keys.
-`TF_STATE_BUCKET` doubles as the state bucket name input (see
-the workflows' `TF_VAR_state_bucket_name` env var) — no separate variable
-to add for that.
+`TF_STATE_BUCKET` doubles as the state bucket name input: the
+`.github/actions/terraform-job` action exports it as
+`TF_VAR_state_bucket_name`, so you don't add a separate variable for it.
 
 ## Signing in to AWS read-only
 
@@ -268,7 +268,16 @@ underlying logic — the composite actions `terraform-pr.yml`/
 [`NerdIT-Tech/.github`](https://github.com/NerdIT-Tech/.github), pinned by
 version tag (or commit SHA where no tag exists yet); see
 [ADR-0007](docs/adr/0007-shared-composite-actions.md) for
-why and what stayed local (`.github/actions/semantic-pull-request`).
+why and what stayed local (`.github/actions/semantic-pull-request` and
+`.github/actions/terraform-job`).
+
+Every job that runs Terraform against state starts with the local
+`.github/actions/terraform-job` action. Given `role: plan` or `role: apply`,
+it installs the version in `.terraform-version`, exports the GitHub App
+credentials and `TF_VAR_state_bucket_name` to later steps, assumes the
+matching AWS role, and runs `terraform init`. To upgrade Terraform, change
+`.terraform-version`; it must name an exact version within `versions.tf`'s
+`required_version`. Local runs with `tfenv` or `tfswitch` read the same file.
 
 - **`terraform-pr.yml`** — runs on every pull request that touches `*.tf`
   files: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a

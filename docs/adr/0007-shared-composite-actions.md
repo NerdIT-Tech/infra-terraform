@@ -8,10 +8,16 @@
   `terraform-lint-scan`, `terraform-init-s3`, `terraform-plan`,
   `terraform-release-lock` and `resolve-pr` from
   `NerdIT-Tech/.github/.github/actions/<name>`, pinned to the floating
-  `<name>/v1` major tag.
+  `<name>/v1` major tag. They reach `terraform-init-s3` through the local
+  `terraform-job` action.
 - `resolve-pr` is pinned to `resolve-pr/v1.0.0` until a `resolve-pr/v1` tag
   exists.
 - `.github/actions/semantic-pull-request` stays local (see Tripwires).
+- `.github/actions/terraform-job` is local. It is the setup every
+  Terraform job runs: it reads `.terraform-version`, exports the GitHub App
+  credentials and `TF_VAR_state_bucket_name`, and calls `terraform-init-s3`
+  with the plan or apply role. It wires this repo's own variables and secret
+  names, so it has nothing to share upstream.
 
 ## Why
 
@@ -31,6 +37,11 @@ through the `v1` tag, instead of being copied by hand.
   checkout. `semantic-pull-request` stays local because
   `reusable-semantic-pr-title.yml` references it that way
   (NerdIT-Tech/.github#34). Check that issue is fixed before deleting it.
+- `terraform-job` works only as `./.github/actions/terraform-job`, after
+  `actions/checkout`, in a workflow of this repo. Don't move it upstream or
+  call it from a reusable workflow in another repo. A composite action can't
+  read `vars` or `secrets`, so callers pass `toJSON(vars)` and
+  `secrets.TF_GITHUB_APP_PEM` as inputs.
 - `NerdIT-Tech/.github`'s release automation has skipped tags before
   (NerdIT-Tech/.github#42). A higher tag isn't proof a fix landed. When a fix
   matters, read the file at the tag.

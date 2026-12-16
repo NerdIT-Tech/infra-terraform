@@ -23,3 +23,7 @@ terraform:
   # file; a PR touching only that file must still produce a tfplan artifact
   # for the post-merge apply to reuse (ADR-0002).
   - ".github/workflows/terraform-apply.yml"
+  # The Terraform version and the setup every plan and apply job runs
+  # (ADR-0007). A change to either changes what Terraform runs.
+  - ".terraform-version"
+  - ".github/actions/terraform-job/**"
