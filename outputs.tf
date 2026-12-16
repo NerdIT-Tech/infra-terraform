@@ -17,3 +17,19 @@ output "infra_terraform_role_arns" {
     apply = module.infra_terraform_roles.apply_role_arn
   }
 }
+
+output "read_only_access" {
+  description = "The read-only role's ARN and a console link that switches to it. Sign in as the operator user with MFA first, then open switch_role_url (README.md#signing-in-to-aws-read-only)."
+  value = {
+    role_arn        = module.read_only_access.role_arn
+    switch_role_url = module.read_only_access.switch_role_url
+  }
+
+  # A check block would only warn. This precondition fails the plan instead
+  # when the module manages ARNs that trust-root.tf doesn't grant CI's apply
+  # role, so the apply can't fail halfway with AccessDenied.
+  precondition {
+    condition     = module.read_only_access.managed_arns == [local.read_only_access_user_arn, local.read_only_access_role_arn]
+    error_message = "module.read_only_access.managed_arns must equal the user and role ARNs that trust-root.tf grants CI's apply role (local.read_only_access_user_arn, local.read_only_access_role_arn)."
+  }
+}

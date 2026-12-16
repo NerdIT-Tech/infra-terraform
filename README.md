@@ -18,6 +18,12 @@ teams/permissions/etc. as they're added later.
   IAM role pair: OIDC trust (branches, GitHub Actions environment, and/or
   specific workflow files) plus scoped Terraform state S3 access
   ([ADR-0004](docs/adr/0004-ci-role-trust.md)).
+- `modules/aws/read-only-access/` — the operator user and read-only role
+  that you view AWS through
+  ([ADR-0011](docs/adr/0011-human-read-only-access.md)).
+- `human-access.tf` — calls `modules/aws/read-only-access`. CI applies it, so
+  it stays out of `trust-root.tf`. See
+  [Signing in to AWS read-only](#signing-in-to-aws-read-only).
 - `repositories.tf` — one `module` block per repository this org manages,
   including `infra-terraform` itself
   ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
@@ -212,6 +218,46 @@ No AWS secrets are needed — auth is OIDC role assumption, not static keys.
 `TF_STATE_BUCKET` doubles as the state bucket name input (see
 the workflows' `TF_VAR_state_bucket_name` env var) — no separate variable
 to add for that.
+
+## Signing in to AWS read-only
+
+To view the AWS account, sign in as the `operator` IAM user and switch to the
+`read-only` role, not as the root user. The role carries the AWS managed
+`ReadOnlyAccess` policy, so it can't change anything; every change still goes
+through a PR here. Terraform never holds the user's password or MFA device
+([ADR-0011](docs/adr/0011-human-read-only-access.md)).
+
+Set it up once, in this order:
+
+1. If nobody has applied them yet, apply CI's read-only access grants in
+   `trust-root.tf` by hand (added in
+   [#208](https://github.com/NerdIT-Tech/infra-terraform/pull/208); see
+   [Changing the state backend](#changing-the-state-backend)). You do this
+   once. CI's apply role can't create the user and role until those grants
+   exist.
+2. After CI applies the PR that adds `human-access.tf`, sign in to the AWS
+   console as root. In **IAM → Users → operator → Security credentials**,
+   set a console password and assign an MFA device.
+3. Sign in to the console as `operator`, with the password and MFA code.
+4. Open the `switch_role_url` from the `read_only_access` output
+   (`terraform output read_only_access`), and choose **Switch Role**.
+
+After setup, repeat only steps 3 and 4. Sessions in the role last one hour.
+
+### Revoking read-only access
+
+To remove the operator user and the read-only role, follow these steps:
+
+1. Sign in to the AWS console as root. In
+   **IAM → Users → operator → Security credentials**, delete the console
+   password, and deactivate and delete the MFA device.
+2. Open a PR that removes `module "read_only_access"` from `human-access.tf`
+   and the `read_only_access` output from `outputs.tf`. CI's plan shows the
+   user, its policy, the role, and the attachment being deleted.
+
+The root step comes first because CI's apply role is denied every credential
+action, and IAM refuses to delete a user that still has a password or MFA
+device ([ADR-0011](docs/adr/0011-human-read-only-access.md)).
 
 ## CI/CD
 
