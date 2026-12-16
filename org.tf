@@ -1,5 +1,10 @@
-# Organization-level managed objects (ADR-0045): org settings and the owner's
-# membership. No teams until a second person joins.
+# Organization-level managed objects (ADR-0045): org settings and memberships.
+# No teams until a second person joins.
+#
+# Least privilege for the daily account (ADR-0049): michaeldcanady-admin is the
+# break-glass org owner and is not used day to day. Members get read through
+# default_repository_permission. Escalate by a plan-gated PR that raises a
+# membership's role, and revert it after.
 #
 # Hand-managed exceptions, kept out of Terraform on purpose:
 #   - the "require two-factor authentication" org setting: the GitHub provider
@@ -44,6 +49,19 @@ resource "github_organization_settings" "this" {
 
 resource "github_membership" "owner" {
   username = "michaeldcanady"
+  role     = "admin"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Break-glass org owner (ADR-0049). Used only when the daily account needs
+# owner rights and the pipeline cannot grant them, for example a broken CI.
+# Creating this sends an owner invitation; it must be accepted before the
+# daily account is demoted, so the org always has an accepted owner.
+resource "github_membership" "break_glass" {
+  username = "michaeldcanady-admin"
   role     = "admin"
 
   lifecycle {
