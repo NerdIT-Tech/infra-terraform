@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOtherRepoCiRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:GetRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::123456789012:role/*-plan",
+        "arn:aws:iam::123456789012:role/*-apply"
+      ]
+    }
+  ]
+}

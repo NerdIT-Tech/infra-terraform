@@ -1,0 +1,46 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageOtherRepoCiRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:UpdateAssumeRolePolicy",
+        "iam:UntagRole",
+        "iam:TagRole",
+        "iam:PutRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:GetRole",
+        "iam:DeleteRolePolicy",
+        "iam:DeleteRole",
+        "iam:CreateRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::123456789012:role/*-plan",
+        "arn:aws:iam::123456789012:role/*-apply"
+      ]
+    },
+    {
+      "Sid": "DenySelfModification",
+      "Effect": "Deny",
+      "Action": [
+        "iam:UpdateAssumeRolePolicy",
+        "iam:UntagRole",
+        "iam:TagRole",
+        "iam:PutRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:DeleteRole",
+        "iam:CreateRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::123456789012:role/infra-terraform-plan",
+        "arn:aws:iam::123456789012:role/infra-terraform-apply"
+      ]
+    }
+  ]
+}

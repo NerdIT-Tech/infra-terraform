@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOperatorUser",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetUserPolicy",
+        "iam:GetUser"
+      ],
+      "Resource": "arn:aws:iam::123456789012:user/operator"
+    },
+    {
+      "Sid": "ReadReadOnlyRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:GetRole"
+      ],
+      "Resource": "arn:aws:iam::123456789012:role/read-only"
+    }
+  ]
+}
