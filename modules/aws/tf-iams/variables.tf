@@ -1,5 +1,5 @@
 variable "github_owner" {
-  description = "GitHub organization that owns repo_name. Combined with repo_name in every OIDC sub claim pattern, tolerant of GitHub's immutable subject claims via \"@*\" (ADR-0013)."
+  description = "GitHub organization that owns repo_name. Combined with repo_name in every OIDC sub claim pattern, tolerant of GitHub's immutable subject claims via \"@*\" (ADR-0004)."
   type        = string
 }
 
@@ -15,7 +15,7 @@ variable "state_bucket_arn" {
 
 variable "config" {
   description = <<-EOT
-    One role pair's settings (ADR-0036). An object; omitted optional keys take
+    One role pair's settings. An object; omitted optional keys take
     the defaults in local.config_defaults (main.tf), the only place they are
     written. Unknown keys are rejected by a validation, not silently dropped.
 
@@ -39,7 +39,7 @@ variable "config" {
                         prefix) additionally trusted for apply via a ref-based
                         OIDC sub claim. Empty by default: apply trust is
                         environment-only (see apply_environment), matching
-                        ADR-0003's required-reviewer gate.
+                        ADR-0002's required-reviewer gate.
 
                         WARNING: a branch listed here can assume the
                         read-write apply role from a push-triggered job that
@@ -49,7 +49,7 @@ variable "config" {
                         Environment gate and has some other, equivalent
                         control in place.
       plan_environment  string or null, null. GitHub Actions environment name
-                        the plan job declares, if any (ADR-0018). Adds an
+                        the plan job declares, if any (ADR-0004). Adds an
                         environment-based sub claim pattern alongside, not
                         instead of, the pull_request/ref ones -- declaring
                         `environment:` on a job replaces its sub claim's
@@ -57,7 +57,7 @@ variable "config" {
                         match either kind of run.
       apply_environment string, "production". GitHub Actions environment name
                         the apply job's required-reviewer gate is declared
-                        under (ADR-0003/ADR-0012).
+                        under (ADR-0002, ADR-0004).
       plan_workflows    list(string), []. Workflow file names (e.g.
                         "terraform-pr.yml") the plan role's trust is
                         additionally scoped to, matched against the OIDC
@@ -67,10 +67,10 @@ variable "config" {
 
                         NOTE: unlike the sub claim's "@*" wildcard treatment
                         -- root-caused against a real decoded token, see
-                        ADR-0013 -- this claim's exact shape under this org's
+                        ADR-0004 -- this claim's exact shape under this org's
                         immutable-subject-claims setting has not been verified
-                        against a live token. Confirm it (same debug-step
-                        approach ADR-0013 used) before depending on this for a
+                        against a live token. Confirm it (decode a real
+                        token in a debug step) before depending on this for a
                         repo where getting it wrong would either wrongly deny
                         a legitimate run or wrongly admit one.
       apply_workflows   list(string), []. Same as plan_workflows, scoping the
@@ -79,7 +79,7 @@ variable "config" {
   # Not an object type on purpose: Terraform silently drops attributes that a
   # type constraint does not list, so a typo such as `plan_ref` would reach
   # the module as "unset" and the default would win. `any` keeps the caller's
-  # keys visible to the validations below (ADR-0036).
+  # keys visible to the validations below.
   type = any
 
   validation {
@@ -113,7 +113,7 @@ variable "config" {
 }
 
 variable "extra_plan_policies" {
-  description = "Extra inline policies to attach to the plan role: map of policy name to policy JSON. Names are part of the IAM object, so keep them stable. Values may depend on this module's own outputs (see ADR-0033)."
+  description = "Extra inline policies to attach to the plan role: map of policy name to policy JSON. Names are part of the IAM object, so keep them stable. Values may depend on this module's own outputs (see ADR-0004)."
   type        = map(string)
   default     = {}
 }

@@ -8,14 +8,14 @@ on:
   # plan/validate jobs short-circuiting to a cheap no-op when no terraform
   # files changed, via the paths-filter step below) means "Plan" always
   # reports. The predicate lives in .github/terraform-changed-filter.yml and
-  # is checked to cover terraform-apply.yml's paths (ADR-0015, ADR-0037).
+  # is checked to cover terraform-apply.yml's paths (ADR-0002).
   pull_request:
 
-# Per-ref group, deliberately not shared with terraform-apply.yml (ADR-0047):
+# Per-ref group, deliberately not shared with terraform-apply.yml (ADR-0002):
 # GitHub keeps one pending run per group and cancels the older pending one, so
 # a plan sharing the apply's group could replace a queued apply. Pushing again
 # to the same PR cancels its now-stale plan. A PR plan that overlaps an apply
-# is arbitrated by the S3 native lock (ADR-0010).
+# is arbitrated by the S3 native lock (ADR-0003).
 concurrency:
   group: terraform-plan-${{ github.ref }}
   cancel-in-progress: true
@@ -35,7 +35,7 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
-          # Single definition of "terraform-changing" (ADR-0037).
+          # Single definition of "terraform-changing" (ADR-0002).
           filters: .github/terraform-changed-filter.yml
 
       # Composite actions below are pinned to NerdIT-Tech/.github's floating
@@ -50,7 +50,7 @@ jobs:
       # references its own sibling actions (terraform-fmt, terraform-init,
       # terraform-validate, tflint) fully-qualified against NerdIT-Tech/.github
       # instead of ./-relative, so none of those four need a local copy here
-      # -- see ADR-0021 for why a composite action's ./-relative uses:
+      # -- see ADR-0007 for why a composite action's ./-relative uses:
       # resolves against the top-level caller's checkout, not the repo that
       # hosts the composite action, and why that briefly required keeping
       # local copies of all four (NerdIT-Tech/.github#36).
@@ -71,7 +71,7 @@ jobs:
       GITHUB_APP_ID: ${{ vars.TF_GITHUB_APP_ID }}
       GITHUB_APP_INSTALLATION_ID: ${{ vars.TF_GITHUB_APP_INSTALLATION_ID }}
       GITHUB_APP_PEM_FILE: ${{ secrets.TF_GITHUB_APP_PEM }}
-      # ci-roles.tf (ADR-0019) looks up the state bucket by name -- no
+      # trust-root.tf (ADR-0003) names the state bucket from this -- no
       # default, since it's account-specific, same as TF_STATE_BUCKET below.
       TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
     steps:
@@ -81,12 +81,12 @@ jobs:
         id: tf-changed
         uses: dorny/paths-filter@v4
         with:
-          # Single definition of "terraform-changing" (ADR-0037).
+          # Single definition of "terraform-changing" (ADR-0002).
           filters: .github/terraform-changed-filter.yml
 
       # Read-only role (state-backend.tf's `infra-terraform-plan` role): can read state and
       # take/release the lock, but has no S3 write permission at all -- a PR
-      # plan can't corrupt state no matter what it plans (ADR-0010).
+      # plan can't corrupt state no matter what it plans (ADR-0003).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
         if: steps.tf-changed.outputs.terraform == 'true'
         with:
@@ -103,12 +103,12 @@ jobs:
       # Only run when a lock could have been taken (i.e. a real plan step
       # ran). On a skipped/no-op plan nothing was ever locked, and the normal
       # success/failure path of a real plan already released its own S3
-      # native lock (ADR-0010) -- this only matters for a plan step that was
+      # native lock (ADR-0003) -- this only matters for a plan step that was
       # killed by cancellation or the timeout above.
       #
       # Skipped when the plan succeeded: terraform already released its lock,
       # and with plans no longer serialized behind applies the object may now
-      # be an apply's lock (ADR-0047).
+      # be an apply's lock (ADR-0002).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
         if: ${{ always() && steps.tf-changed.outputs.terraform == 'true' && steps.plan.outcome != 'success' }}
         with:
@@ -116,7 +116,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
 
       # A removed or renamed module block bypasses prevent_destroy and plans a
-      # repository delete (ADR-0046). Fail the required Plan check unless the
+      # repository delete (ADR-0006). Fail the required Plan check unless the
       # PR carries the allow-destroy label. Before the artifact upload so a
       # blocked plan is never saved for apply.
       - name: Block unapproved repository destroys

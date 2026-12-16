@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail unless terraform-apply.yml's push paths are a subset of the PR predicate.
 
-ADR-0015 / ADR-0037: every path that triggers an apply on merge must also be
+ADR-0002: every path that triggers an apply on merge must also be
 in the predicate (.github/terraform-changed-filter.yml) that makes the PR
 workflow run a real plan, or the apply has no reviewed tfplan to reuse.
 
@@ -109,7 +109,7 @@ def main(argv):
     missing = uncovered(apply_paths, patterns)
     if missing:
         print(f"::error::{apply_} triggers on paths the PR predicate {filt} does not "
-              f"cover (ADR-0015/0037): {missing}", file=sys.stderr)
+              f"cover (ADR-0002): {missing}", file=sys.stderr)
         return 1
     print(f"ok: {len(apply_paths)} apply paths covered by {len(patterns)} predicate patterns")
     return 0

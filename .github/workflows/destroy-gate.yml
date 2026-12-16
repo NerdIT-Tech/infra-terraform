@@ -1,6 +1,6 @@
 name: Destroy gate
 
-# Table tests for the repository-destroy gate (ADR-0046) that
+# Table tests for the repository-destroy gate (ADR-0006) that
 # terraform-pr.yml and terraform-apply.yml run against every plan.
 
 on:

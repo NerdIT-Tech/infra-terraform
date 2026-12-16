@@ -3,7 +3,7 @@
 # known at plan time and can be compared exactly.
 #
 # The infra_terraform_* fixtures were rendered from the hand-rolled policy
-# documents that trust-root.tf contained before ADR-0027, so the first
+# documents that trust-root.tf contained before it used this module, so the first
 # run below proves the module reproduces infra-terraform's own role pair
 # byte-for-byte (no IAM change on migration).
 

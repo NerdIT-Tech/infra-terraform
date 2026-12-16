@@ -1,7 +1,7 @@
 variable "profile" {
   description = <<-EOT
     Repository shape. Sets the policy defaults; any attribute set in `policy`
-    overrides the profile. See ADR-0029 for the exact values.
+    overrides the profile. See local.profiles in main.tf for the exact values.
       standard      - new repo: squash-only, branch protection on, 1 review.
       adopted_legacy - pre-existing repo adopted as-is: auto_init off, wiki and
                        projects on, every merge method on, branches kept, no
@@ -108,10 +108,10 @@ variable "require_signed_commits" {
 
 variable "policy" {
   description = <<-EOT
-    Per-repository overrides of the profile's policy defaults (ADR-0034). Set
+    Per-repository overrides of the profile's policy defaults (ADR-0005). Set
     only what differs from the profile; an omitted or null attribute uses the
     profile value. Unknown attributes are rejected by the type. The eleven knobs
-    and their profile values are the ADR-0029 table:
+    and their profile values are in local.profiles (main.tf):
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
                                                    importing a repo with content)
@@ -150,13 +150,13 @@ variable "policy" {
 
 variable "ci" {
   description = <<-EOT
-    Optional AWS plan/apply IAM role pair for this repository (ADR-0042).
+    Optional AWS plan/apply IAM role pair for this repository (ADR-0005).
     Null (default) creates nothing. When set, the module calls
     modules/aws/tf-iams with repo_name taken from this module's own `name`.
       github_owner      GitHub organization that owns the repository.
       oidc_provider_arn ARN of the GitHub Actions OIDC provider.
       state_bucket_arn  ARN of the shared Terraform state bucket.
-      config            tf-iams `config` object (ADR-0036) without repo_name:
+      config            tf-iams `config` object without repo_name:
                         state_keys (required), plan_refs, apply_refs,
                         plan_environment, apply_environment, plan_workflows,
                         apply_workflows. Defaults and the apply_refs warning
@@ -179,7 +179,7 @@ variable "ci" {
 
 variable "environments" {
   description = <<-EOT
-    Deployment environments, keyed by environment name (ADR-0045). Default none.
+    Deployment environments, keyed by environment name (ADR-0005). Default none.
       wait_timer          minutes to wait before a deployment proceeds (0-43200)
       prevent_self_review block the deployer from approving their own run
       reviewer_users      numeric GitHub user IDs who must approve (max 6 across users and teams)
@@ -221,7 +221,7 @@ variable "environments" {
 
 variable "actions_variables" {
   description = <<-EOT
-    Repository Actions variables, name => value (ADR-0045). Default none. Not for
+    Repository Actions variables, name => value (ADR-0005). Default none. Not for
     secrets: values are stored in state and visible in plans. When `ci` is set,
     TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from the role pair
     and must not be set here.

@@ -1,6 +1,6 @@
 name: Required checks
 
-# Enforces ADR-0039: the status checks a repository profile requires
+# Enforces ADR-0002: the status checks a repository profile requires
 # (modules/github-repository/main.tf) must match job names in workflows that
 # run on pull requests. Renaming a job otherwise leaves the required check
 # permanently unreported.

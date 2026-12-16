@@ -3,7 +3,7 @@
 ## Supported versions
 
 This repo has no release versions — `main` is continuously applied by CI
-(see [`docs/adr/0003-plan-gated-apply-pipeline.md`](docs/adr/0003-plan-gated-apply-pipeline.md)).
+(see [`docs/adr/0002-plan-gated-apply.md`](docs/adr/0002-plan-gated-apply.md)).
 Only the current state of `main` is supported; there is nothing else to
 patch.
 

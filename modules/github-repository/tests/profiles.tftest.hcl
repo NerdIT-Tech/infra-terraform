@@ -1,5 +1,5 @@
 # Offline tests (mock provider, plan only) pinning what each profile resolves
-# to -- the policy ADR-0029 moved out of repositories.tf. Run with
+# to -- the policy that lives here, not in repositories.tf. Run with
 # `terraform -chdir=modules/github-repository test`.
 
 mock_provider "github" {}
@@ -212,8 +212,8 @@ run "template_requires_auto_init" {
   expect_failures = [github_repository.this]
 }
 
-# ADR-0030: the `name` output is what other root files reference instead of
-# repeating the repository name as a string.
+# The `name` output is what other root files reference instead of repeating
+# the repository name as a string, so a typo fails the plan.
 run "name_output_matches_input" {
   command = plan
 
@@ -223,7 +223,7 @@ run "name_output_matches_input" {
   }
 }
 
-# CI role pair (ADR-0042). tf-iams is exercised offline with a mocked aws
+# CI role pair (ADR-0005). tf-iams is exercised offline with a mocked aws
 # provider; the policy-document mock returns valid JSON for aws_iam_role.
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
@@ -284,7 +284,7 @@ run "ci_config_must_not_set_repo_name" {
   expect_failures = [var.ci]
 }
 
-# Ruleset details (ADR-0045): protects the default branch, active, blocks
+# Ruleset details (ADR-0005): protects the default branch, active, blocks
 # deletion and force-push, lets org admins bypass unless enforce_admins.
 run "ruleset_protects_default_branch" {
   command = plan
@@ -314,7 +314,7 @@ run "enforce_admins_removes_bypass" {
   }
 }
 
-# Environments and variables (ADR-0045) default to none.
+# Environments and variables (ADR-0005) default to none.
 run "environments_and_variables_default_to_none" {
   command = plan
 
@@ -434,7 +434,7 @@ run "archives_instead_of_deleting" {
 
   assert {
     condition     = github_repository.this.archive_on_destroy == true
-    error_message = "repositories must archive, not delete, when destroyed (ADR-0046)"
+    error_message = "repositories must archive, not delete, when destroyed (ADR-0006)"
   }
 }
 

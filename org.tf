@@ -1,7 +1,7 @@
-# Organization-level managed objects (ADR-0045): org settings and memberships.
-# Teams are in teams.tf (ADR-0049).
+# Organization-level managed objects (ADR-0005): org settings and memberships.
+# Teams are in teams.tf (ADR-0008).
 #
-# Least privilege for the daily account (ADR-0049): michaeldcanady-admin is the
+# Least privilege for the daily account (ADR-0008): michaeldcanady-admin is the
 # break-glass org owner and is not used day to day. Members get read through
 # default_repository_permission, and push through the engineering team. Escalate by a plan-gated PR that raises a
 # membership's role, and revert it after.
@@ -47,7 +47,7 @@ resource "github_organization_settings" "this" {
   }
 }
 
-# Daily account (ADR-0049): a member, not an owner. To escalate, set role to
+# Daily account (ADR-0008): a member, not an owner. To escalate, set role to
 # "admin" in a plan-gated PR and revert it in another. The resource keeps its
 # historical name "owner" so the state address doesn't move.
 resource "github_membership" "owner" {
@@ -59,7 +59,7 @@ resource "github_membership" "owner" {
   }
 }
 
-# Break-glass org owner (ADR-0049). Used only when the daily account needs
+# Break-glass org owner (ADR-0008). Used only when the daily account needs
 # owner rights and the pipeline cannot grant them, for example a broken CI.
 # Creating this sends an owner invitation; it must be accepted before the
 # daily account is demoted, so the org always has an accepted owner.

@@ -3,15 +3,15 @@ name: Terraform Apply
 on:
   push:
     branches: [main]
-    # Must stay covered by .github/terraform-changed-filter.yml (ADR-0015,
-    # ADR-0037); the terraform-paths workflow fails the PR otherwise.
+    # Must stay covered by .github/terraform-changed-filter.yml (ADR-0002);
+    # the terraform-paths workflow fails the PR otherwise.
     paths:
       - "**.tf"
       - ".terraform.lock.hcl"
       - ".github/workflows/terraform-apply.yml"
   workflow_dispatch: {}
 
-# Applies queue in their own group, shared with no other workflow (ADR-0047).
+# Applies queue in their own group, shared with no other workflow (ADR-0002).
 # GitHub keeps at most one pending run per group and cancels an older pending
 # one, so nothing but another apply may enter this group: a PR plan or the
 # drift check would otherwise replace a queued, already-reviewed apply. The
@@ -39,7 +39,7 @@ jobs:
       GITHUB_APP_ID: ${{ vars.TF_GITHUB_APP_ID }}
       GITHUB_APP_INSTALLATION_ID: ${{ vars.TF_GITHUB_APP_INSTALLATION_ID }}
       GITHUB_APP_PEM_FILE: ${{ secrets.TF_GITHUB_APP_PEM }}
-      # ci-roles.tf (ADR-0019) looks up the state bucket by name -- no
+      # trust-root.tf (ADR-0003) names the state bucket from this -- no
       # default, since it's account-specific, same as TF_STATE_BUCKET below.
       TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
     steps:
@@ -56,7 +56,7 @@ jobs:
 
       # Read-only role: this job only reads state (to fmt/refresh a fresh
       # plan on the fallback path) and never writes it -- only the apply
-      # job below gets write access (ADR-0010).
+      # job below gets write access (ADR-0003).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
         with:
           terraform-version: ${{ env.TF_VERSION }}
@@ -90,7 +90,7 @@ jobs:
 
       # A plan step that's killed -- by manual cancellation or by the
       # timeout above -- doesn't get to release its own S3 native lock
-      # (ADR-0010), leaving the `.tflock` object behind and blocking every
+      # (ADR-0003), leaving the `.tflock` object behind and blocking every
       # later plan/apply. `always()` so this runs on that path too; a
       # normal success/failure already released the lock as part of
       # terraform's own exit, so this is a harmless no-op then. Runs
@@ -127,14 +127,14 @@ jobs:
       GITHUB_APP_ID: ${{ vars.TF_GITHUB_APP_ID }}
       GITHUB_APP_INSTALLATION_ID: ${{ vars.TF_GITHUB_APP_INSTALLATION_ID }}
       GITHUB_APP_PEM_FILE: ${{ secrets.TF_GITHUB_APP_PEM }}
-      # ci-roles.tf (ADR-0019) looks up the state bucket by name -- no
+      # trust-root.tf (ADR-0003) names the state bucket from this -- no
       # default, since it's account-specific, same as TF_STATE_BUCKET below.
       TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
     steps:
       - uses: actions/checkout@v7
 
       # Read-write role: only this job ever gets S3 write access, and only
-      # on main under the `production` environment gate (ADR-0010).
+      # on main under the `production` environment gate (ADR-0003).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
         with:
           terraform-version: ${{ env.TF_VERSION }}
@@ -147,7 +147,7 @@ jobs:
         with:
           name: ${{ env.TF_PLAN_FILE }}
 
-      # Same gate as the PR plan (ADR-0046), run on the exact file about to be
+      # Same gate as the PR plan (ADR-0006), run on the exact file about to be
       # applied. A direct push or workflow_dispatch has no PR, so it can never
       # opt in to a repository delete.
       - name: Block unapproved repository destroys
@@ -158,7 +158,7 @@ jobs:
 
       - name: terraform apply
         # -lock-timeout: a PR plan or drift check may briefly hold the S3 lock
-        # now that they no longer queue behind applies (ADR-0047).
+        # now that they no longer queue behind applies (ADR-0002).
         run: terraform apply -input=false -lock-timeout=5m -auto-approve ${{ env.TF_PLAN_FILE }}
 
   # The PR's sticky plan comment (from terraform-pr.yml) has now been

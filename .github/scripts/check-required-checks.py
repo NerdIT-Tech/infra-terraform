@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if a profile's required status check has no matching workflow job name.
 
-ADR-0039 / ADR-0029: modules/github-repository/main.tf lists required status
+ADR-0002 / ADR-0005: modules/github-repository/main.tf lists required status
 checks as bare strings ("Plan", "Lint PR title"). A check name is the `name:`
 of a job (or its id when it has no name) in a workflow that runs on
 pull_request / pull_request_target. Rename the job without updating the
@@ -79,7 +79,7 @@ def main(argv):
     missing = missing_checks(required, texts)
     if missing:
         print(f"::error::{main_tf} requires status checks that no pull_request workflow "
-              f"job reports (ADR-0039): {missing}", file=sys.stderr)
+              f"job reports (ADR-0002): {missing}", file=sys.stderr)
         return 1
     print(f"ok: {len(set(required))} required checks all match a workflow job name")
     return 0
