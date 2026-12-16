@@ -110,6 +110,15 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      # Fail closed. A lock-check release without `may-plan` (older than
+      # v1.1.0) leaves it empty, which would skip both the plan and the
+      # failure steps below and pass the required Plan check unplanned.
+      - name: Require a plan-lock decision
+        if: steps.tf-changed.outputs.terraform == 'true' && steps.lock.outputs.may-plan != 'true' && steps.lock.outputs.may-plan != 'false'
+        run: |
+          echo "::error::terraform-plan-lock-check returned no may-plan decision; it needs v1.1.0 or later."
+          exit 1
+
       # Same sticky header as the plan comment (ADR-0002), so the
       # explanation replaces a stale plan and the real plan later replaces it.
       # The check action writes the text ("No plan yet", or "locked by #N").

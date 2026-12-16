@@ -133,6 +133,14 @@ jobs:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      # Fail loudly rather than do nothing when an acquire release older than
+      # v1.1.0 returns no `acquired` decision.
+      - name: Require a plan-lock decision
+        if: steps.acquire.outcome == 'success' && steps.acquire.outputs.acquired != 'true' && steps.acquire.outputs.acquired != 'false'
+        run: |
+          echo "::error::terraform-plan-lock-acquire returned no acquired decision; it needs v1.1.0 or later."
+          exit 1
+
       # The acquire action writes the reply: who holds the lock, and when to
       # comment `/plan` or `/unlock`.
       - name: Say who holds the lock
