@@ -49,6 +49,9 @@ a new module name and `name`, and adjust the other arguments. See
 `profile` (`standard` when omitted, `adopted_legacy`, `terraform_iac`) and
 state only what differs from it
 ([ADR-0029](docs/adr/0029-repo-module-owns-policy-via-profiles.md)).
+Add the new module's `name` output to `local.engineering_repositories` in
+`teams.tf` too, so the engineering team gets push access
+([ADR-0049](docs/adr/0049-break-glass-owner-account.md)).
 
 If the repo also needs an App installation, reference it as
 `module.<name>.name`, never as a string
