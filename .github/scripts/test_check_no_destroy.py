@@ -15,7 +15,7 @@ def plan(*changes):
     ]}
 
 
-REPO = "module.gitops.github_repository.this"
+REPO = 'module.repository["gitops"].github_repository.this'
 
 
 class DestroyGate(unittest.TestCase):
