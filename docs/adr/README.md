@@ -41,3 +41,4 @@ to the code it explains, or leave it to the commit message and PR.
 | [0007](0007-shared-composite-actions.md) | The Terraform pipeline uses NerdIT-Tech/.github's composite actions |
 | [0008](0008-admin-bypass-and-break-glass.md) | Only a break-glass owner can bypass infra-terraform's `main` ruleset |
 | [0009](0009-pr-title-is-the-commit.md) | Squash-merge only, so the linted PR title is the commit |
+| [0010](0010-plan-lock.md) | One Terraform-changing PR plans at a time, via `/plan` and an S3 plan lock |

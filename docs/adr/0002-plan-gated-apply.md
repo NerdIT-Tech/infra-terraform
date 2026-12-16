@@ -13,7 +13,8 @@
   replanned.
 - `terraform-pr.yml` runs on **every** PR, so the required `Plan` check
   always reports. Its jobs skip the Terraform steps when
-  `.github/terraform-changed-filter.yml` finds no Terraform change.
+  `.github/terraform-changed-filter.yml` finds no Terraform change. A
+  Terraform-changing PR plans only while it holds the plan lock (ADR-0010).
 - That filter must cover every path in `terraform-apply.yml`'s
   `on.push.paths`, so every PR that triggers an apply was planned.
 - Concurrency: applies share group `terraform-apply` and are never

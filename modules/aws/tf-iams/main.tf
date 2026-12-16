@@ -15,7 +15,7 @@ locals {
   }
   config = merge(local.config_defaults, var.config)
 
-  # ADR-0035: the PR plan lock is a second object next to each state key,
+  # ADR-0010: the PR plan lock is a second object next to each state key,
   # separate from terraform's own .tflock so neither can clobber the other.
   plan_lock_keys = [for key in local.config.state_keys : "${key}.planlock"]
   plan_lock_arns = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}.planlock"]
@@ -167,7 +167,7 @@ data "aws_iam_policy_document" "state_access" {
   # AccessDenied instead of 404 NoSuchKey, so the plan-lock action couldn't
   # tell "no lock" from "no access". A bare GetObject carries no s3:prefix,
   # so StateBucketList's StringEquals can't match it; hence IfExists.
-  # Known widening (ADR-0035): IfExists also passes a ListBucket call with no
+  # Known widening (ADR-0010): IfExists also passes a ListBucket call with no
   # prefix at all, so both roles can list the *key names* in the shared state
   # bucket. It does not grant reads: GetObject stays limited to this repo's
   # own state, .tflock and .planlock objects.

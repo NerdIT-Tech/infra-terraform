@@ -1,7 +1,7 @@
 name: Terraform Plan Command
 
 # `/plan` and `/unlock` PR comments, and releasing the plan lock when a PR
-# closes unmerged (ADR-0035). The plan lock itself is an S3 object; see the
+# closes unmerged (ADR-0010). The plan lock itself is an S3 object; see the
 # terraform-plan-lock-{acquire,check,release} actions in NerdIT-Tech/.github.
 #
 # Security shape: `issue_comment` workflows run the DEFAULT branch's copy of
@@ -78,7 +78,7 @@ jobs:
           info="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --json state,isCrossRepository,headRefOid --jq '[.state,.isCrossRepository,.headRefOid]|@tsv')"
           read -r state cross sha <<<"${info}"
-          # Must match .github/terraform-changed-filter.yml (ADR-0037). That
+          # Must match .github/terraform-changed-filter.yml (ADR-0002). That
           # file can't be read here (this workflow never checks out code), and
           # check-terraform-paths.py does not cover this copy, so change both.
           tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename' \
@@ -205,7 +205,7 @@ jobs:
             --body "Plan lock released by @${ACTOR}. Blocked PRs: update the branch and comment \`/plan\`."
 
   # A PR closed without merging gives up the lock it holds. A merged PR keeps
-  # it until its apply succeeds (terraform-apply.yml), per ADR-0035.
+  # it until its apply succeeds (terraform-apply.yml), per ADR-0010.
   release-on-close:
     name: Release plan lock (closed unmerged)
     # Fork PRs never took a lock (/plan refuses them) and have no OIDC access.

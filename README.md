@@ -215,7 +215,7 @@ to add for that.
 
 ## CI/CD
 
-Five workflows under `.github/workflows/`, plus Dependabot. Most of the
+The workflows under `.github/workflows/`, plus Dependabot. Most of the
 underlying logic — the composite actions `terraform-pr.yml`/
 `terraform-apply.yml` call, and the reusable `workflow_call` workflows
 `conventional-commits.yml`/`yaml-lint.yml`/`actionlint.yml` call — lives in
@@ -228,7 +228,12 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
   files: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a
   read-only `terraform plan` posted/updated as a sticky PR comment and
   uploaded as a `tfplan` build artifact. Assumes the read-only AWS role, so
-  it can never write state.
+  it can never write state. It plans only while the PR holds the plan lock;
+  otherwise `Plan` fails and the sticky comment says why (see
+  [Planning a Terraform change](#planning-a-terraform-change)).
+- **`terraform-plan-command.yml`** — handles the `/plan` and `/unlock` PR
+  comments, and releases the plan lock when its holder PR closes unmerged
+  ([ADR-0010](docs/adr/0010-plan-lock.md)).
 - **`terraform-apply.yml`** — runs on push to `main` and via manual
   `workflow_dispatch`.
   - `resolve-pr` checks whether the push is a merged PR; if so, `plan`
@@ -244,6 +249,9 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
     with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
+  - A successful apply releases the merged PR's plan lock. A
+    `workflow_dispatch` apply releases it whoever holds it
+    ([ADR-0010](docs/adr/0010-plan-lock.md)).
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
     ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
@@ -257,6 +265,27 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
   on PRs that touch either.
 - **Dependabot** (`.github/dependabot.yml`) — weekly updates for Terraform,
   GitHub Actions, and devcontainer versions.
+
+### Planning a Terraform change
+
+Only one PR that changes Terraform files can hold a plan at a time
+([ADR-0010](docs/adr/0010-plan-lock.md)). The files are those listed in
+`.github/terraform-changed-filter.yml`. Pushing to such a PR doesn't plan it.
+
+1. Comment `/plan` on the PR. You need write access. This takes the plan
+   lock and re-runs the PR's `Terraform PR` workflow, which then plans.
+2. While your PR holds the lock, each push re-plans it.
+3. Merging releases the lock once the apply succeeds. Closing the PR
+   without merging also releases it.
+
+If another PR holds the lock, `/plan` replies with its number and `Plan`
+stays red. Wait for that PR to merge or close, update your branch, and
+comment `/plan` again.
+
+To free a lock that nothing will release, comment `/unlock` on any PR.
+Examples: the holder dropped its Terraform changes before merging, or its
+apply failed. As a last resort, delete `<state key>.planlock` from the
+state bucket.
 
 This repo merges PRs via **squash-merge only**
 ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
