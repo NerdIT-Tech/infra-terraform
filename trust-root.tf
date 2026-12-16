@@ -298,7 +298,8 @@ locals {
   read_only_access_role_name          = "read-only"
 
   # The module isn't called from this file, so these restate its managed_arns
-  # format (no IAM path). The module call asserts the two lists match.
+  # format (no IAM path). A precondition on output "read_only_access" in
+  # outputs.tf asserts the two lists match.
   read_only_access_user_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.read_only_access_operator_user_name}"
   read_only_access_role_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.read_only_access_role_name}"
 
@@ -329,7 +330,9 @@ data "aws_iam_policy_document" "apply_manages_read_only_access" {
   }
 
   # No iam:PutRolePolicy: the module gives the role no inline policy, and one
-  # would be a way to widen the role past ReadOnlyAccess.
+  # would be a way to widen the role past ReadOnlyAccess. No
+  # iam:DeleteRolePolicy either: force_detach_policies calls it only for each
+  # inline policy ListRolePolicies returns, and the role has none.
   statement {
     sid    = "ManageReadOnlyRole"
     effect = "Allow"

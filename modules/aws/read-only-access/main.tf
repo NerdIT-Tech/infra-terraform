@@ -38,6 +38,12 @@ resource "aws_iam_role" "read_only" {
   assume_role_policy   = data.aws_iam_policy_document.trust.json
   max_session_duration = var.max_session_duration
 
+  # The exclusive attachment's destroy is a no-op, so ReadOnlyAccess is still
+  # attached when Terraform deletes the role, and DeleteRole fails with
+  # DeleteConflict. This setting makes the provider detach managed policies
+  # and delete inline ones first.
+  force_detach_policies = true
+
   # IAM rejects a trust policy whose principal doesn't exist yet, and the trust
   # policy names the user by its built ARN, not a reference.
   depends_on = [aws_iam_user.operator]

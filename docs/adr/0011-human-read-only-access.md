@@ -49,5 +49,12 @@ Credentials in Terraform would land in state and plan output.
 - Neither name may match `*-plan` or `*-apply`. The module validates this.
 - `ReadOnlyAccess` can read every repo's state objects. If state ever holds
   secrets, deny `s3:GetObject` on the state bucket to the read-only role.
-- The module tests in `modules/aws/read-only-access/tests` pin the trust and
-  permission policies. A PR that loosens them fails those tests.
+- The apply role can write the operator user's inline policy
+  (`iam:PutUserPolicy`) and the role's trust policy
+  (`iam:UpdateAssumeRolePolicy`), with no condition on their content. The
+  module tests in `modules/aws/read-only-access/tests` pin both documents and
+  are the only guard. Review a PR that edits those tests as closely as a
+  `trust-root.tf` change.
+- To revoke access, first delete the operator user's console password and MFA
+  device as root. CI is denied every credential action, and `DeleteUser`
+  fails while either exists.
