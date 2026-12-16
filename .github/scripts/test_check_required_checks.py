@@ -55,7 +55,21 @@ class Tests(unittest.TestCase):
         self.assertEqual(chk.parse_job_names(PR_WF), ["Format, validate", "Plan", "unnamed"])
 
     def test_ok(self):
-        self.assertEqual(chk.missing_checks(["Plan", "Lint PR title"], [PR_WF, TARGET_WF]), [])
+        self.assertEqual(
+            chk.missing_checks(["Plan", "Lint PR title / Lint PR title"], [PR_WF, TARGET_WF]), [])
+
+    def test_reusable_caller_name_alone_fails(self):
+        # GitHub reports a reusable-workflow job as "<caller> / <called job>",
+        # never as the caller's bare name (the "Expected" check that never ran).
+        self.assertEqual(chk.missing_checks(["Lint PR title"], [TARGET_WF]), ["Lint PR title"])
+
+    def test_reusable_wrong_caller_prefix_fails(self):
+        self.assertEqual(
+            chk.missing_checks(["Conventional Commits / Lint PR title"], [TARGET_WF]),
+            ["Conventional Commits / Lint PR title"])
+
+    def test_reusable_job_names(self):
+        self.assertEqual(chk.parse_job_names(TARGET_WF), ["Lint PR title / *"])
 
     def test_job_id_counts_when_unnamed(self):
         self.assertEqual(chk.missing_checks(["unnamed"], [PR_WF]), [])
