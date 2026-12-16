@@ -9,6 +9,13 @@
   (`If-None-Match: *`), so two PRs racing for it can't both win. The logic is
   the `terraform-plan-lock-acquire`, `-check` and `-release` actions in
   `NerdIT-Tech/.github` (ADR-0007).
+- The actions return decisions, not just lock states, and the workflows
+  branch on those. `-check` returns `may-plan` and, when that's `false`, the
+  `message` that `Plan` posts as its sticky comment. `-acquire` returns
+  `acquired` and, when that's `false`, the `message` that `/plan` posts as its
+  refusal. The text of both messages, including the `/plan` and `/unlock`
+  advice, lives upstream. `status` stays an output: `/plan` reads it only to
+  tell a lock this PR already held (`self`) from a new one.
 - Only Terraform-changing PRs (`.github/terraform-changed-filter.yml`,
   ADR-0002) take part. Such a PR doesn't plan on push: `Plan` **fails** with
   "No plan yet" until someone with write access comments `/plan`.
@@ -21,6 +28,13 @@
 - The lock is released only by: the holder's **successful** apply, the holder
   closing unmerged, `/unlock`, or a successful `workflow_dispatch` apply
   (which releases whoever holds it). A failed apply keeps it held. No TTL.
+- These release rules stay in the workflows, as `if:` conditions and the
+  `-release` action's `pr-number` and `force` inputs. Only the workflows see
+  whether an apply succeeded or a PR merged, and a `reason` input would map
+  back onto `force` without removing any condition.
+- Finding and re-running the PR's `Terraform PR` run after `/plan` stays in
+  `terraform-plan-command.yml`. It calls the GitHub API with an
+  `actions: write` token, and the lock actions touch only S3.
 - The plan and apply roles (`modules/aws/tf-iams`) may read, write and delete
   `.planlock`, and have `s3:ListBucket` with `StringEqualsIfExists` on
   `s3:prefix`, so a missing lock reads as 404, not 403.
@@ -64,3 +78,6 @@ and visible. The frozen-plan gate (ADR-0002) stays the safety net.
   (ETag-conditional); `/plan` and release-on-close aren't serialized.
 - The lock is coordination, not a security control: any plan job can delete
   or forge it, as it can `.tflock`.
+- The `message` outputs name `/plan` and `/unlock`. Renaming either command
+  here needs a matching upstream release, or the comments give the wrong
+  advice.
