@@ -24,8 +24,9 @@ teams/permissions/etc. as they're added later.
 - `human-access.tf` — calls `modules/aws/read-only-access`. CI applies it, so
   it stays out of `trust-root.tf`. See
   [Signing in to AWS read-only](#signing-in-to-aws-read-only).
-- `repositories.tf` — one `module` block per repository this org manages,
-  including `infra-terraform` itself
+- `repositories.tf` — the repository list, `local.repositories`: one entry
+  per repository this org manages, including `infra-terraform` itself, and
+  one `module "repository"` call over it
   ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - CI role pairs — a repo's AWS plan/apply IAM roles come from the optional
   `ci` argument on its `modules/github-repository` call (see
@@ -47,20 +48,28 @@ teams/permissions/etc. as they're added later.
 
 ### Adding a repository
 
-Copy the `module "servicenow_sdk_for_go"` block in `repositories.tf`, give it
-a new module name and `name`, and adjust the other arguments. See
-`modules/github-repository/variables.tf` for everything that's configurable
-(visibility, topics, merge settings, branch protection, etc). Pick a
+Copy the `"servicenow-sdk-for-go"` entry in `local.repositories`
+(`repositories.tf`), change its key to the new repository's name, and adjust
+the other arguments. The key is the repository name. See
+`modules/github-repository/variables.tf` for everything that's configurable,
+such as visibility, topics, merge settings, and branch protection. Pick a
 `profile` (`standard` when omitted, `adopted_legacy`, `terraform_iac`) and
 state only what differs from it
 ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
-Add the new module's `name` output to `local.engineering_repositories` in
-`teams.tf` too, so the engineering team gets push access
-([ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)).
 
-Elsewhere in the root config, refer to a repo as `module.<name>.name`, never
-as a string: a typo then fails the plan instead of naming a repo that doesn't
-exist.
+That one entry is the whole change. The engineering team's push access
+(`teams.tf`, [ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)) and
+the `ci_role_arns` output follow the list on their own. If the repository
+already exists on GitHub, also add an import block to `imports.tf` that
+targets `module.repository["<name>"].github_repository.this`.
+
+Don't rename an entry's key without a `moved` block: the key is the state
+address, so a rename plans a destroy, and the destroy gate fails the plan
+([ADR-0006](docs/adr/0006-repository-destroy-gate.md)).
+
+Elsewhere in the root config, refer to a repo as
+`module.repository["<name>"].name`, never as a string: a typo then fails the
+plan instead of naming a repo that doesn't exist.
 
 ### App installation access
 
@@ -73,8 +82,8 @@ it was never called, so it was deleted.
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Set the module's `ci` argument in `repositories.tf` (see gitops's
-block): `github_owner = var.github_owner`, `oidc_provider_arn`,
+this. Set `ci` in the repo's entry in `repositories.tf` (see gitops's
+entry): `github_owner = var.github_owner`, `oidc_provider_arn`,
 `state_bucket_arn` (as gitops does, from `trust-root.tf`), and a `config`
 with its `state_keys` and, optionally, the settings below; never set `repo_name`,
 the module supplies it from its own name
@@ -95,8 +104,8 @@ the module supplies it from its own name
   specific workflow file names (e.g. `"terraform-pr.yml"`), matched against
   the OIDC `job_workflow_ref` claim.
 
-Also add `<repo> = module.<repo>.ci_role_arns` to the `ci_role_arns` output in
-`outputs.tf`. Merge that PR, then read the new role's ARNs from that output
+The `ci_role_arns` output in `outputs.tf` picks up the repo on its own. Merge
+that PR, then read the new role's ARNs from that output
 (e.g. `ci_role_arns["<repo>"].plan`/`.apply`) and set them as *that* repo's
 own `TF_AWS_PLAN_ROLE_ARN`/`TF_AWS_APPLY_ROLE_ARN` Actions variables —
 same shape as this repo's own wiring below, just for the other repo.
@@ -108,8 +117,10 @@ for why, and for the one exception (`infra-terraform`'s own role pair,
 still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
 role pairs — scoped to role names matching `*-plan`/`*-apply`, with an
-explicit `Deny` (in `trust-root.tf`) preventing it from ever
+explicit `Deny` preventing it from ever
 touching its own `infra-terraform-plan`/`infra-terraform-apply` roles.
+`modules/aws/tf-iams` builds that grant (`manager_grant`), and
+`trust-root.tf` attaches it, so changing it still needs a hand-apply.
 
 ### Changing the state backend
 
@@ -229,8 +240,9 @@ through a PR here. Terraform never holds the user's password or MFA device
 
 Set it up once, in this order:
 
-1. If nobody has applied them yet, apply CI's read-only access grants in
-   `trust-root.tf` by hand (added in
+1. If nobody has applied them yet, apply CI's read-only access grants by
+   hand. `modules/aws/read-only-access` builds them, and `trust-root.tf`
+   attaches them to CI's roles (added in
    [#208](https://github.com/NerdIT-Tech/infra-terraform/pull/208); see
    [Changing the state backend](#changing-the-state-backend)). You do this
    once. CI's apply role can't create the user and role until those grants
@@ -251,9 +263,14 @@ To remove the operator user and the read-only role, follow these steps:
 1. Sign in to the AWS console as root. In
    **IAM → Users → operator → Security credentials**, delete the console
    password, and deactivate and delete the MFA device.
-2. Open a PR that removes `module "read_only_access"` from `human-access.tf`
-   and the `read_only_access` output from `outputs.tf`. CI's plan shows the
-   user, its policy, the role, and the attachment being deleted.
+2. Open a PR that removes `module "read_only_access"` from `human-access.tf`,
+   the `read_only_access` output from `outputs.tf`, and the two
+   `module.read_only_access.manager_grant` entries from `trust-root.tf`. CI's
+   plan shows the user, its policy, the role, the attachment, and CI's two
+   grant policies being deleted.
+3. After the PR merges, CI's apply can delete the user and role, but it fails
+   with `AccessDenied` on its own grant policies. Finish by applying by hand
+   (see [Changing the state backend](#changing-the-state-backend)).
 
 The root step comes first because CI's apply role is denied every credential
 action, and IAM refuses to delete a user that still has a password or MFA
@@ -293,7 +310,7 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     the job ([ADR-0004](docs/adr/0004-ci-role-trust.md)) that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
-    with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
+    with an explicit `Deny` (`DenySelfModification`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - A successful apply releases the merged PR's plan lock. A
     `workflow_dispatch` apply releases it whoever holds it
@@ -375,7 +392,7 @@ In the repo's **Settings**:
 Everything else — branch protection requiring the `Plan` and `Lint PR
 title` status checks, "Require branches to be up to date before merging",
 and the squash-only merge-method toggles — is itself Terraform-managed via
-`repositories.tf`'s `module "infra_terraform"` block, the same as every
+the `"infra-terraform"` entry in `repositories.tf`, the same as every
 other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 It takes effect on this repo's own first `terraform apply`, not a manual
 Settings step.

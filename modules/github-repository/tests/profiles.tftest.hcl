@@ -460,3 +460,65 @@ run "auto_merge_policy_override" {
   }
 }
 
+
+# The root's module "repository" passes null for every argument a repository
+# entry omits (repositories.tf). A null must plan the same as an omitted
+# argument, which `nullable = false` on each defaulted variable guarantees.
+run "null_arguments_use_defaults" {
+  command = plan
+
+  variables {
+    profile                    = null
+    description                = null
+    topics                     = null
+    has_issues                 = null
+    enable_pages               = null
+    vulnerability_alerts       = null
+    default_branch             = null
+    require_code_owner_reviews = null
+    enforce_admins             = null
+    require_signed_commits     = null
+    policy                     = null
+    environments               = null
+    actions_variables          = null
+    homepage_url               = null
+    gitignore_template         = null
+    license_template           = null
+    ci                         = null
+  }
+
+  assert {
+    condition = (
+      github_repository.this.description == "" &&
+      length(github_repository.this.topics) == 0 &&
+      github_repository.this.has_issues == true &&
+      github_repository.this.auto_init == true &&
+      github_repository.this.allow_merge_commit == false &&
+      github_repository.this.delete_branch_on_merge == true
+    )
+    error_message = "a null argument must plan like the module default (standard profile)"
+  }
+
+  assert {
+    condition = (
+      length(github_repository_vulnerability_alerts.this) == 1 &&
+      length(github_repository_pages.this) == 0 &&
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].name == "main" &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1 &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == true &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].require_code_owner_review == false &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 1
+    )
+    error_message = "a null argument must plan like the module default (alerts, pages, ruleset)"
+  }
+
+  assert {
+    condition = (
+      length(github_repository_environment.this) == 0 &&
+      length(github_actions_variable.this) == 0 &&
+      length(module.ci) == 0
+    )
+    error_message = "null environments, actions_variables, and ci must create nothing"
+  }
+}

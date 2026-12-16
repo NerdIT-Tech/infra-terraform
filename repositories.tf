@@ -1,273 +1,284 @@
-# Add one module block per repository this org manages. To add the next
-# repository, copy this block, change the module name/`name`, and adjust
-# the other arguments as needed.
+# The repository list: every repository this org manages, keyed by
+# repository name (ADR-0005). Each entry holds that repository's arguments to
+# modules/github-repository; module "repository" below calls the module once
+# per entry. To add a repository, add an entry. teams.tf and the ci_role_arns
+# output in outputs.tf read this list, so there's nothing else to update.
 #
-# Each block names a `profile` (ADR-0005) -- "standard" when omitted -- and
+# Each entry names a `profile` (ADR-0005) -- "standard" when omitted -- and
 # states only what differs from it. Profiles live in
-# modules/github-repository/main.tf.
+# modules/github-repository/main.tf. An omitted argument takes the module's
+# default; see modules/github-repository/variables.tf for every argument.
+#
+# The key is the repository's name and its address in state
+# (module.repository["<name>"]). Renaming a key moves state: add a `moved`
+# block, or the destroy gate fails the plan (ADR-0006).
 #
 # Tag repos that are infrastructure/tooling (not an app or library) with
 # `topics = ["infrastructure", ...]`, not an `infra-` name prefix: topics can
 # change without renaming the repo.
+locals {
+  repositories = {
+    # infra-terraform manages its own repo settings the same way it manages
+    # every other repo here -- there's no chicken-and-egg blocking it the way
+    # there is for its own AWS credentials (trust-root.tf): the GitHub
+    # App (ADR-0001) already has Administration/Contents access to this repo
+    # independent of anything Terraform has created, so the normal plan-gated
+    # CI pipeline (ADR-0002) can safely apply changes here too. The repo
+    # already existed, so this is adopted via imports.tf rather than created
+    # fresh -- see ADR-0005.
+    "infra-terraform" = {
+      description = "Terraform for NerdIT-Tech's GitHub-managed assets -- repositories, CI IAM roles, and GitHub App installation access."
+      profile     = "terraform_iac"
+      visibility  = "public"
+      topics      = ["infrastructure", "terraform"]
 
-# infra-terraform manages its own repo settings the same way it manages
-# every other repo here -- there's no chicken-and-egg blocking it the way
-# there is for its own AWS credentials (trust-root.tf): the GitHub
-# App (ADR-0001) already has Administration/Contents access to this repo
-# independent of anything Terraform has created, so the normal plan-gated
-# CI pipeline (ADR-0002) can safely apply changes here too. The repo
-# already existed, so this is adopted via imports.tf rather than created
-# fresh -- see ADR-0005.
-module "infra_terraform" {
-  source = "./modules/github-repository"
+      # profile terraform_iac: 0 reviews because solo-maintained today; set
+      # required_approving_review_count when a second reviewer is added.
 
-  name        = "infra-terraform"
-  description = "Terraform for NerdIT-Tech's GitHub-managed assets -- repositories, CI IAM roles, and GitHub App installation access."
-  profile     = "terraform_iac"
-  visibility  = "public"
-  topics      = ["infrastructure", "terraform"]
+      # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
+      # trust root; the apply ARN lives in the production environment's own
+      # variables, which this repo does not manage yet.
+      environments = {
+        production = {}
+      }
+      actions_variables = {
+        AWS_REGION                    = "us-east-1"
+        TF_AWS_PLAN_ROLE_ARN          = module.infra_terraform_roles.plan_role_arn
+        TF_GITHUB_APP_CLIENT_ID       = "Iv23lir23rtj92hugF9J"
+        TF_GITHUB_APP_ID              = "4336284"
+        TF_GITHUB_APP_INSTALLATION_ID = "147527608"
+        TF_GITHUB_PLAN_APP_CLIENT_ID  = "Iv23liQjKwysEd7F3qNI"
+        TF_STATE_BUCKET               = aws_s3_bucket.terraform_state.id
+      }
+    }
 
-  # profile terraform_iac: 0 reviews because solo-maintained today; set
-  # required_approving_review_count when a second reviewer is added.
+    "servicenow-sdk-for-go" = {
+      description = "Go SDK for the ServiceNow REST API."
+      visibility  = "public"
+      topics      = ["servicenow", "sdk", "go", "golang"]
 
-  # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
-  # trust root; the apply ARN lives in the production environment's own
-  # variables, which this repo does not manage yet.
-  environments = {
-    production = {}
-  }
-  actions_variables = {
-    AWS_REGION                    = "us-east-1"
-    TF_AWS_PLAN_ROLE_ARN          = module.infra_terraform_roles.plan_role_arn
-    TF_GITHUB_APP_CLIENT_ID       = "Iv23lir23rtj92hugF9J"
-    TF_GITHUB_APP_ID              = "4336284"
-    TF_GITHUB_APP_INSTALLATION_ID = "147527608"
-    TF_GITHUB_PLAN_APP_CLIENT_ID  = "Iv23liQjKwysEd7F3qNI"
-    TF_STATE_BUCKET               = aws_s3_bucket.terraform_state.id
-  }
-}
+      gitignore_template = "Go"
+      license_template   = "mit" # TODO: confirm license choice
+    }
 
-module "servicenow_sdk_for_go" {
-  source = "./modules/github-repository"
+    ".github" = {
+      description = "GitHub configuration files."
+      visibility  = "public"
+      topics      = ["github", "github-actions", "github-templates", "github-workflows"]
 
-  name        = "servicenow-sdk-for-go"
-  description = "Go SDK for the ServiceNow REST API."
-  visibility  = "public"
-  topics      = ["servicenow", "sdk", "go", "golang"]
+      license_template = "mit" # TODO: confirm license choice
+    }
 
-  gitignore_template = "Go"
-  license_template   = "mit" # TODO: confirm license choice
-}
+    "tplink-omada-sdk-for-go" = {
+      description = "Go SDK for the TP-Link Omada Controller API." # TODO: confirm/edit description
+      visibility  = "public"
+      topics      = ["tplink", "omada", "sdk", "go", "golang"]
 
-module "dot_github" {
-  source = "./modules/github-repository"
+      gitignore_template = "Go"
+      license_template   = "mit" # TODO: confirm license choice
 
-  name        = ".github"
-  description = "GitHub configuration files."
-  visibility  = "public"
-  topics      = ["github", "github-actions", "github-templates", "github-workflows"]
+      policy = {
+        required_approving_review_count = 0
+      }
 
-  license_template = "mit" # TODO: confirm license choice
-}
+      # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
+      # doesn't have the Pages repository permission, so `terraform apply` fails
+      # with "403 Resource not accessible by integration" on every run until
+      # someone with admin access widens the App's permissions on GitHub's side
+      # (ADR-0001's consequence: "the two have to be kept in sync manually since
+      # the App's grants aren't themselves managed by this Terraform"). Re-enable
+      # once that's done -- website/ still ships the docs.yml workflow that needs
+      # Pages source set to "GitHub Actions" to publish (#63).
+      enable_pages = false
+      # (no-op comment: forces a fresh CI plan against current state, since
+      # main's terraform-apply.yml run for #64 failed partway through)
 
-module "tplink_omada_sdk_for_go" {
-  source = "./modules/github-repository"
+      environments = {
+        github-pages = { deployment_branches = { patterns = ["main"] } }
+      }
+    }
 
-  name        = "tplink-omada-sdk-for-go"
-  description = "Go SDK for the TP-Link Omada Controller API." # TODO: confirm/edit description
-  visibility  = "public"
-  topics      = ["tplink", "omada", "sdk", "go", "golang"]
+    "terraform-provider-omada" = {
+      description = "Terraform provider for the TP-Link Omada Controller API, built on tplink-omada-sdk-for-go." # TODO: confirm/edit description
+      visibility  = "public"
+      topics      = ["terraform-provider", "omada", "tplink", "go", "golang"]
 
-  gitignore_template = "Go"
-  license_template   = "mit" # TODO: confirm license choice
+      # dependabot-merge.yml runs `gh pr merge --auto --squash` (#71).
+      policy = {
+        allow_auto_merge = true
+      }
 
-  policy = {
-    required_approving_review_count = 0
-  }
+      gitignore_template = "Go"
+      license_template   = "mit" # TODO: confirm license choice
+    }
 
-  # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
-  # doesn't have the Pages repository permission, so `terraform apply` fails
-  # with "403 Resource not accessible by integration" on every run until
-  # someone with admin access widens the App's permissions on GitHub's side
-  # (ADR-0001's consequence: "the two have to be kept in sync manually since
-  # the App's grants aren't themselves managed by this Terraform"). Re-enable
-  # once that's done -- website/ still ships the docs.yml workflow that needs
-  # Pages source set to "GitHub Actions" to publish (#63).
-  enable_pages = false
-  # (no-op comment: forces a fresh CI plan against current state, since
-  # main's terraform-apply.yml run for #64 failed partway through)
+    "pkg-linux" = {
+      description = "" # TODO: confirm/edit description
+      profile     = "adopted_legacy"
+      visibility  = "public"
+      topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
 
-  environments = {
-    github-pages = { deployment_branches = { patterns = ["main"] } }
-  }
-}
+      environments = {
+        github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
+        production   = {}
+      }
+    }
 
-module "terraform_provider_omada" {
-  source = "./modules/github-repository"
+    "secret-lifecycle-orchestrator" = {
+      description = "" # TODO: confirm/edit description
+      profile     = "adopted_legacy"
+      visibility  = "public"
+      topics      = ["go", "golang", "secrets", "security", "automation"]
+    }
 
-  name        = "terraform-provider-omada"
-  description = "Terraform provider for the TP-Link Omada Controller API, built on tplink-omada-sdk-for-go." # TODO: confirm/edit description
-  visibility  = "public"
-  topics      = ["terraform-provider", "omada", "tplink", "go", "golang"]
+    "infra-runners" = {
+      description = "" # TODO: confirm/edit description
+      profile     = "adopted_legacy"
+      visibility  = "public"
+      topics      = ["infrastructure"]
+    }
 
-  # dependabot-merge.yml runs `gh pr merge --auto --squash` (#71).
-  policy = {
-    allow_auto_merge = true
-  }
+    "devcontainer-features" = {
+      description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
+      visibility  = "public"
+      topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
 
-  gitignore_template = "Go"
-  license_template   = "mit" # TODO: confirm license choice
-}
+      environments = {
+        factory-agent   = {}
+        factory-publish = {}
+      }
+      actions_variables = {
+        FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
+        RELEASER_APP_ID  = "4823850"
+      }
+    }
 
-module "pkg_linux" {
-  source = "./modules/github-repository"
+    "software-factory" = {
+      description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
+      visibility  = "public"
+      topics      = ["infrastructure", "software-factory"]
+      policy = {
+        auto_init = false # History arrives by push, so no initial commit.
+      }
 
-  name        = "pkg-linux"
-  description = "" # TODO: confirm/edit description
-  profile     = "adopted_legacy"
-  visibility  = "public"
-  topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
+      environments = {
+        factory-agent   = {}
+        factory-publish = {}
+      }
+      actions_variables = {
+        FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
+      }
+    }
 
-  environments = {
-    github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
-    production   = {}
-  }
-}
+    "gitops" = {
+      description = "" # TODO: confirm/edit description
+      profile     = "adopted_legacy"
+      visibility  = "public"
+      topics      = ["infrastructure"]
 
-module "secret_lifecycle_orchestrator" {
-  source = "./modules/github-repository"
+      # Adopted legacy, but already trimmed down from the profile.
+      policy = {
+        has_wiki               = false
+        allow_rebase_merge     = false
+        delete_branch_on_merge = true
+      }
 
-  name        = "secret-lifecycle-orchestrator"
-  description = "" # TODO: confirm/edit description
-  profile     = "adopted_legacy"
-  visibility  = "public"
-  topics      = ["go", "golang", "secrets", "security", "automation"]
-}
+      # AWS plan/apply role pair (ADR-0005). The OIDC provider and state bucket
+      # live in trust-root.tf (same state, ADR-0003).
+      ci = {
+        github_owner      = var.github_owner
+        oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
+        state_bucket_arn  = aws_s3_bucket.terraform_state.arn
+        config = {
+          # gitops/gha-runner/terraform.tfstate deliberately excluded: that
+          # service is applied by hand only, never planned/applied by gitops's
+          # own CI (see that repo's ADR-0005 and its terraform-pr.yml plan
+          # matrix) -- no reason for this role to read it. Add it here if that
+          # ever changes.
+          state_keys = ["gitops/omada/terraform.tfstate"]
+          # gitops's terraform-pr.yml plan job declares `environment: homelab`
+          # to reach Proxmox connection secrets/vars scoped to that environment,
+          # and its apply job is gated by that same homelab environment -- see
+          # ADR-0004.
+          plan_environment  = "homelab"
+          apply_environment = "homelab"
+        }
+      }
 
-module "infra_runners" {
-  source = "./modules/github-repository"
+      # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` above.
+      # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
+      # plain variable and belongs in a secret (ADR-0005).
+      environments = {
+        homelab = {}
+      }
+    }
 
-  name        = "infra-runners"
-  description = "" # TODO: confirm/edit description
-  profile     = "adopted_legacy"
-  visibility  = "public"
-  topics      = ["infrastructure"]
-}
+    "homeassistant-iac" = {
+      description = "IaC for Home Assistant deployment and related infrastructure."
+      profile     = "terraform_iac"
+      visibility  = "public"
+      topics      = ["infrastructure", "home-assistant", "terraform", "iac"]
 
-module "devcontainer_features" {
-  source = "./modules/github-repository"
+      # profile terraform_iac (0 reviews: solo-maintained today), plus:
+      policy = {
+        has_projects       = true
+        allow_merge_commit = true
+      }
+    }
 
-  name        = "devcontainer-features"
-  description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
-  visibility  = "public"
-  topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
+    "ai-tools" = {
+      description = "Agents, skills, and other AI tooling shared across NerdIT-Tech repos."
+      visibility  = "public"
+      topics      = ["infrastructure", "ai", "agents", "skills"]
+    }
 
-  environments = {
-    factory-agent   = {}
-    factory-publish = {}
-  }
-  actions_variables = {
-    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
-    RELEASER_APP_ID  = "4823850"
-  }
-}
-
-module "software_factory" {
-  source = "./modules/github-repository"
-
-  name        = "software-factory"
-  description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
-  visibility  = "public"
-  topics      = ["infrastructure", "software-factory"]
-  policy = {
-    auto_init = false # History arrives by push, so no initial commit.
-  }
-
-  environments = {
-    factory-agent   = {}
-    factory-publish = {}
-  }
-  actions_variables = {
-    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
-  }
-}
-
-module "gitops" {
-  source = "./modules/github-repository"
-
-  name        = "gitops"
-  description = "" # TODO: confirm/edit description
-  profile     = "adopted_legacy"
-  visibility  = "public"
-  topics      = ["infrastructure"]
-
-  # Adopted legacy, but already trimmed down from the profile.
-  policy = {
-    has_wiki               = false
-    allow_rebase_merge     = false
-    delete_branch_on_merge = true
-  }
-
-  # AWS plan/apply role pair (ADR-0005). The OIDC provider and state bucket
-  # live in trust-root.tf (same state, ADR-0003).
-  ci = {
-    github_owner      = var.github_owner
-    oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
-    state_bucket_arn  = aws_s3_bucket.terraform_state.arn
-    config = {
-      # gitops/gha-runner/terraform.tfstate deliberately excluded: that
-      # service is applied by hand only, never planned/applied by gitops's
-      # own CI (see that repo's ADR-0005 and its terraform-pr.yml plan
-      # matrix) -- no reason for this role to read it. Add it here if that
-      # ever changes.
-      state_keys = ["gitops/omada/terraform.tfstate"]
-      # gitops's terraform-pr.yml plan job declares `environment: homelab`
-      # to reach Proxmox connection secrets/vars scoped to that environment,
-      # and its apply job is gated by that same homelab environment -- see
-      # ADR-0004.
-      plan_environment  = "homelab"
-      apply_environment = "homelab"
+    "adr" = {
+      description = "Architecture Decision Records (ADRs) at the org level."
+      visibility  = "public"
+      topics      = ["infrastructure", "adr", "documentation"]
     }
   }
 
-  # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` below.
-  # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
-  # plain variable and belongs in a secret (ADR-0005).
-  environments = {
-    homelab = {}
-  }
+  # Every argument an entry may set: the module's variables except `name`,
+  # which is the entry's key. A precondition on the ci_role_arns output
+  # (outputs.tf) fails the plan when an entry sets anything else, such as a
+  # misspelled argument that lookup() below would otherwise ignore.
+  repository_arguments = [
+    "profile", "description", "visibility", "homepage_url", "topics",
+    "has_issues", "enable_pages", "gitignore_template", "license_template",
+    "vulnerability_alerts", "default_branch", "require_code_owner_reviews",
+    "enforce_admins", "require_signed_commits", "policy", "ci", "environments",
+    "actions_variables",
+  ]
 }
 
-module "homeassistant_iac" {
-  source = "./modules/github-repository"
+# One module instance per entry in local.repositories. An argument an entry
+# omits passes null, and the module treats a null like an omitted argument:
+# every variable with a non-null default is `nullable = false`. Use lookup(),
+# not try(): try() returns an unknown value when its result holds any value
+# known only after apply, such as gitops's `ci` ARNs, and the module's count
+# and for_each then fail the plan.
+module "repository" {
+  source   = "./modules/github-repository"
+  for_each = local.repositories
 
-  name        = "homeassistant-iac"
-  description = "IaC for Home Assistant deployment and related infrastructure."
-  profile     = "terraform_iac"
-  visibility  = "public"
-  topics      = ["infrastructure", "home-assistant", "terraform", "iac"]
-
-  # profile terraform_iac (0 reviews: solo-maintained today), plus:
-  policy = {
-    has_projects       = true
-    allow_merge_commit = true
-  }
-}
-
-module "ai_tools" {
-  source = "./modules/github-repository"
-
-  name        = "ai-tools"
-  description = "Agents, skills, and other AI tooling shared across NerdIT-Tech repos."
-  visibility  = "public"
-  topics      = ["infrastructure", "ai", "agents", "skills"]
-}
-
-module "adr" {
-  source = "./modules/github-repository"
-
-  name        = "adr"
-  description = "Architecture Decision Records (ADRs) at the org level."
-  visibility  = "public"
-  topics      = ["infrastructure", "adr", "documentation"]
+  name                       = each.key
+  profile                    = lookup(each.value, "profile", null)
+  description                = lookup(each.value, "description", null)
+  visibility                 = each.value.visibility
+  homepage_url               = lookup(each.value, "homepage_url", null)
+  topics                     = lookup(each.value, "topics", null)
+  has_issues                 = lookup(each.value, "has_issues", null)
+  enable_pages               = lookup(each.value, "enable_pages", null)
+  gitignore_template         = lookup(each.value, "gitignore_template", null)
+  license_template           = lookup(each.value, "license_template", null)
+  vulnerability_alerts       = lookup(each.value, "vulnerability_alerts", null)
+  default_branch             = lookup(each.value, "default_branch", null)
+  require_code_owner_reviews = lookup(each.value, "require_code_owner_reviews", null)
+  enforce_admins             = lookup(each.value, "enforce_admins", null)
+  require_signed_commits     = lookup(each.value, "require_signed_commits", null)
+  policy                     = lookup(each.value, "policy", null)
+  ci                         = lookup(each.value, "ci", null)
+  environments               = lookup(each.value, "environments", null)
+  actions_variables          = lookup(each.value, "actions_variables", null)
 }

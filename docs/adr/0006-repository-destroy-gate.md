@@ -21,7 +21,7 @@ resource.
 ## Why
 
 `prevent_destroy` lives in the resource's own configuration. Removing or
-renaming the module block removes the guard with it, and the plan shows an
+renaming a repository's entry in `local.repositories` removes the guard with it, and the plan shows an
 ordinary destroy that a reviewer can approve without noticing. For
 infra-terraform that deletes the repo running the pipeline.
 

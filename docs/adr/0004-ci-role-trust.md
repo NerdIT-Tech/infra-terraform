@@ -17,7 +17,9 @@
   environment only when a repo's plan job declares one (`plan_environment`).
 - infra-terraform's apply role may create and change other repos'
   `*-plan`/`*-apply` roles. An explicit `DenySelfModification` statement
-  stops it from changing its own or its plan role.
+  stops it from changing its own or its plan role. `tf-iams` builds this
+  grant as its `manager_grant` output, and `trust-root.tf` attaches it to
+  infra-terraform's own pair.
 
 ## Why
 
@@ -44,10 +46,14 @@ plan job the apply environment would give it the apply role's subject.
   `trust-root.tf` (ADR-0003).
 - Any new OIDC trust policy in this org needs the `@*` wildcards.
 - `DenySelfModification` is a security invariant. Keep it whenever the
-  apply role's IAM policy changes.
-- The `*-plan`/`*-apply` globs come from `tf-iams`' `role_name_globs` output.
-  Changing the naming convention changes what the apply role can manage.
+  apply role's IAM policy changes. `modules/aws/tf-iams/tests` pins it;
+  review a PR that edits those tests as closely as a `trust-root.tf` change.
+- The `*-plan`/`*-apply` globs are `tf-iams`' `role_name_globs`, and
+  `manager_grant` is scoped to them. Changing the naming convention changes
+  what the apply role can manage.
+- `manager_grant` reads the account ID from `oidc_provider_arn`. A role can
+  trust only an OIDC provider in its own account, so the two always match.
 - The apply role's IAM scope covers more than `*-plan`/`*-apply`. It also
-  manages the operator user and read-only role, on the exact ARNs from
-  `read-only-access`' `managed_arns` output (ADR-0011).
+  manages the operator user and read-only role, on the exact ARNs in
+  `read-only-access`' `manager_grant` output (ADR-0011).
 - Two repos pointed at the same state key share state again.

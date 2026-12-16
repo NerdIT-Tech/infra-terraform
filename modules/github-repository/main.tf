@@ -88,7 +88,8 @@ resource "github_repository" "this" {
   #
   # - prevent_destroy blocks destroying or replacing the resource while this
   #   block exists, e.g. an attribute change that forces a new repo. It does
-  #   NOT help when the whole `module` block is removed or renamed: the
+  #   NOT help when the module instance goes away, because the repo's entry
+  #   in local.repositories (repositories.tf) is removed or renamed: the
   #   lifecycle rule is removed with the configuration, and the plan shows a
   #   plain destroy.
   # - archive_on_destroy turns that destroy into an archive, so the repo and
