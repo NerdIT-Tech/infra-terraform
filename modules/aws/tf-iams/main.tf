@@ -15,6 +15,11 @@ locals {
   }
   config = merge(local.config_defaults, var.config)
 
+  # ADR-0035: the PR plan lock is a second object next to each state key,
+  # separate from terraform's own .tflock so neither can clobber the other.
+  plan_lock_keys = [for key in local.config.state_keys : "${key}.planlock"]
+  plan_lock_arns = [for key in local.config.state_keys : "${var.state_bucket_arn}/${key}.planlock"]
+
   # Required keys (no default). The values are type exemplars only; they are
   # never merged into local.config. Adding a key here or to config_defaults is
   # all the validations on var.config need: they derive the allowed keys and
@@ -151,6 +156,31 @@ data "aws_iam_policy_document" "state_access" {
     effect    = "Allow"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = local.state_lockfile_arns
+  }
+  statement {
+    sid       = "PlanLockFile"
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = local.plan_lock_arns
+  }
+  # Without s3:ListBucket, S3 answers a read of a *missing* key with 403
+  # AccessDenied instead of 404 NoSuchKey, so the plan-lock action couldn't
+  # tell "no lock" from "no access". A bare GetObject carries no s3:prefix,
+  # so StateBucketList's StringEquals can't match it; hence IfExists.
+  # Known widening (ADR-0035): IfExists also passes a ListBucket call with no
+  # prefix at all, so both roles can list the *key names* in the shared state
+  # bucket. It does not grant reads: GetObject stays limited to this repo's
+  # own state, .tflock and .planlock objects.
+  statement {
+    sid       = "PlanLockExistenceCheck"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.state_bucket_arn]
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "s3:prefix"
+      values   = concat(local.config.state_keys, local.plan_lock_keys)
+    }
   }
 }
 

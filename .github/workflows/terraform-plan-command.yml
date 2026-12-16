@@ -1,0 +1,231 @@
+name: Terraform Plan Command
+
+# `/plan` and `/unlock` PR comments, and releasing the plan lock when a PR
+# closes unmerged (ADR-0035). The plan lock itself is an S3 object; see the
+# terraform-plan-lock-{acquire,check,release} actions in NerdIT-Tech/.github.
+#
+# Security shape: `issue_comment` workflows run the DEFAULT branch's copy of
+# this file with the plan role's `ref:refs/heads/main` OIDC subject (already
+# trusted by tf-iams' plan_refs), and this workflow never checks out or runs
+# PR code. The actual plan still runs from terraform-pr.yml under the PR's own
+# `pull_request` trust; `/plan` only takes the lock and re-runs that workflow.
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  command:
+    name: Plan command
+    # Cheap pre-filter; the script re-validates the exact command. Comments
+    # on plain issues are ignored.
+    if: >-
+      github.event_name == 'issue_comment'
+      && github.event.issue.pull_request
+      && (startsWith(github.event.comment.body, '/plan')
+          || startsWith(github.event.comment.body, '/unlock'))
+    runs-on: ubuntu-latest
+    # Covers waiting for an in-progress plan run to finish (see below).
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.issue.number }}
+      COMMENT_BODY: ${{ github.event.comment.body }}
+      ACTOR: ${{ github.event.comment.user.login }}
+    steps:
+      # Untrusted input stays in env (never spliced into the script), and only
+      # an exact first-line `/plan` or `/unlock` counts.
+      - name: Parse command
+        id: cmd
+        run: |
+          # sed, not xargs: xargs aborts on an unmatched quote, which any
+          # commenter could use to turn this run red.
+          first="$(head -n 1 <<<"${COMMENT_BODY}" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          case "${first}" in
+            /plan)   echo "name=plan" >> "${GITHUB_OUTPUT}" ;;
+            /unlock) echo "name=unlock" >> "${GITHUB_OUTPUT}" ;;
+            *)       echo "name=" >> "${GITHUB_OUTPUT}" ;;
+          esac
+
+      - name: Require write access
+        if: steps.cmd.outputs.name != ''
+        id: authz
+        run: |
+          # Bots and deleted users 404 here; that means "no access", not a failure.
+          perm="$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq .permission 2>/dev/null || echo none)"
+          case "${perm}" in
+            admin|maintain|write) echo "ok=true" >> "${GITHUB_OUTPUT}" ;;
+            *)
+              # No reply comment: anyone can comment on a public PR, and a bot
+              # answering each of them would be a spam vector.
+              echo "ok=false" >> "${GITHUB_OUTPUT}"
+              echo "::notice::Ignored a command from ${ACTOR}, who lacks write access."
+              ;;
+          esac
+
+      - name: Check the PR can be planned
+        if: steps.cmd.outputs.name == 'plan' && steps.authz.outputs.ok == 'true'
+        id: pr
+        run: |
+          info="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --json state,isCrossRepository,headRefOid --jq '[.state,.isCrossRepository,.headRefOid]|@tsv')"
+          read -r state cross sha <<<"${info}"
+          # Must match .github/terraform-changed-filter.yml (ADR-0037). That
+          # file can't be read here (this workflow never checks out code), and
+          # check-terraform-paths.py does not cover this copy, so change both.
+          tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename' \
+            | grep -cE '\.tf$|^\.terraform\.lock\.hcl$|^\.tflint\.hcl$|^\.github/workflows/terraform-apply\.yml$' || true)"
+          reasons=()
+          [ "${state}" = "OPEN" ] || reasons+=("this PR is not open")
+          [ "${cross}" = "false" ] || reasons+=("fork PRs cannot plan (no OIDC access)")
+          [ "${tf}" -gt 0 ] || reasons+=("this PR changes no Terraform files, so it needs no plan lock")
+          reason=""
+          for r in "${reasons[@]}"; do reason="${reason:+${reason}; }${r}"; done
+          if [ -n "${reason}" ]; then
+            echo "ok=false" >> "${GITHUB_OUTPUT}"
+            gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" --body "\`/plan\` ignored: ${reason}."
+          else
+            echo "ok=true" >> "${GITHUB_OUTPUT}"
+            echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Configure AWS credentials
+        if: steps.authz.outputs.ok == 'true' && (steps.cmd.outputs.name == 'unlock' || steps.pr.outputs.ok == 'true')
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.TF_AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Take the plan lock
+        id: acquire
+        if: steps.cmd.outputs.name == 'plan' && steps.pr.outputs.ok == 'true'
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-acquire@terraform-plan-lock-acquire/v1
+        with:
+          pr-number: ${{ github.event.issue.number }}
+          actor: ${{ github.event.comment.user.login }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Say who holds the lock
+        if: steps.acquire.outcome == 'success' && steps.acquire.outputs.status == 'other'
+        env:
+          HOLDER: ${{ steps.acquire.outputs.holder }}
+          HOLDER_ACTOR: ${{ steps.acquire.outputs.holder-actor }}
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "\`/plan\` refused: locked by #${HOLDER} (@${HOLDER_ACTOR}). Once #${HOLDER} is applied, update this branch and comment \`/plan\`. If #${HOLDER} is abandoned, comment \`/unlock\`."
+
+      - name: Fail when the lock was not taken
+        if: steps.acquire.outcome == 'success' && !contains(fromJSON('["acquired","self","other"]'), steps.acquire.outputs.status)
+        env:
+          STATUS: ${{ steps.acquire.outputs.status }}
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "\`/plan\` could not take the plan lock (status: ${STATUS:-unknown}). Try again."
+          exit 1
+
+      # Everything below runs only for a PR that now holds the lock.
+      - name: Find the PR's plan run
+        id: find
+        if: contains(fromJSON('["acquired","self"]'), steps.acquire.outputs.status)
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          run_id="$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow terraform-pr.yml \
+            --commit "${SHA}" --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "${run_id}" ]; then
+            gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+              --body "Plan lock taken, but no \`Terraform PR\` run exists for ${SHA}. Push a commit to start one."
+            exit 0
+          fi
+          echo "run-id=${run_id}" >> "${GITHUB_OUTPUT}"
+
+      # Authors typically push and comment straight away. If the run is still
+      # going it may already have failed the lock check, so wait for it to
+      # finish, then re-run. (`gh run watch` exits non-zero when the run
+      # fails, which is the expected outcome here.)
+      - name: Wait for the run to finish
+        id: wait
+        if: steps.find.outputs.run-id != ''
+        env:
+          RUN_ID: ${{ steps.find.outputs.run-id }}
+        run: |
+          status="$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json status --jq .status)"
+          if [ "${status}" != "completed" ]; then
+            timeout 900 gh run watch "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" >/dev/null || true
+          fi
+          {
+            echo "status=$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json status --jq .status)"
+            echo "conclusion=$(gh run view "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --json conclusion --jq .conclusion)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Say the run is still in progress
+        if: steps.wait.outputs.status != '' && steps.wait.outputs.status != 'completed'
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "Plan lock taken, but the \`Terraform PR\` run is still in progress. Re-run it when it finishes."
+
+      # Already planned under this lock: nothing to redo. A new commit
+      # re-plans automatically.
+      - name: Say the plan is already up to date
+        if: steps.wait.outputs.status == 'completed' && steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success'
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "This PR already holds the plan lock and its plan is up to date. Push a commit to re-plan."
+
+      # Re-run the PR's own `Plan` workflow run: the plan then executes under
+      # the pull_request trust, and now finds the lock held by this PR.
+      - name: Re-run the plan
+        if: steps.wait.outputs.status == 'completed' && !(steps.acquire.outputs.status == 'self' && steps.wait.outputs.conclusion == 'success')
+        env:
+          RUN_ID: ${{ steps.find.outputs.run-id }}
+        run: gh run rerun "${RUN_ID}" --repo "${GITHUB_REPOSITORY}"
+
+      - name: Force-release the plan lock
+        id: unlock
+        if: steps.cmd.outputs.name == 'unlock' && steps.authz.outputs.ok == 'true'
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
+        with:
+          force: "true"
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Confirm unlock
+        if: steps.unlock.outcome == 'success' && steps.cmd.outputs.name == 'unlock'
+        run: |
+          gh pr comment "${PR}" --repo "${GITHUB_REPOSITORY}" \
+            --body "Plan lock released by @${ACTOR}. Blocked PRs: update the branch and comment \`/plan\`."
+
+  # A PR closed without merging gives up the lock it holds. A merged PR keeps
+  # it until its apply succeeds (terraform-apply.yml), per ADR-0035.
+  release-on-close:
+    name: Release plan lock (closed unmerged)
+    # Fork PRs never took a lock (/plan refuses them) and have no OIDC access.
+    if: >-
+      github.event_name == 'pull_request'
+      && !github.event.pull_request.merged
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.TF_AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # No-op unless this PR is the holder.
+      - uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
