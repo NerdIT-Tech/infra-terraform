@@ -1,75 +1,74 @@
 ---
 name: add-repository
-description: Use whenever the user asks to "add a repository", "create a new repo in Terraform", "add a GitHub repo to infra-terraform", "manage a new repository with Terraform", or wants to define a new repository module. This skill adds a properly formatted module block to repositories.tf following repo conventions, runs formatting/validation checks, and prepares the change for commit/PR.
+description: >-
+  Adds a GitHub repository to Terraform: a module block in repositories.tf using a profile and only
+  the policy overrides it needs, the engineering team's access in teams.tf, and an import when the
+  repository already exists. Checks with fmt, validate, and tflint, then hands off to
+  commit-push-pr. Use when the user asks to "add a repository", "manage repo X with Terraform", or
+  "create a new repo in infra-terraform".
 ---
 
-# Add Repository Skill
+# add-repository: define a new repository in Terraform
 
-This skill helps you add a new GitHub repository managed by the `infra-terraform` repository. It follows the established patterns in `repositories.tf`, respects Architectural Decision Records (ADRs), and keeps changes consistent with this codebase.
+The procedure lives in the README. This skill names the inputs, the
+decisions to make, and the check. If the README and this file disagree, the
+README wins; fix this file.
 
-## When to use
-- User wants to add a new GitHub repository managed by Terraform
-- User says "add repo X", "create terraform entry for repo", or similar
-- Adding any new module block to `repositories.tf`
+## Inputs
 
-## Prerequisites
-- Working in the `infra-terraform` repository
-- Understand the target repository details (name, visibility, description, topics, branch protection needs)
+- Working: the repository's name, description, visibility, and topics, and
+  whether it already exists on GitHub. Ask for anything you can't infer.
+- Reference, read in this order:
+  1. [`README.md`](../../../README.md), section "Adding a repository": the
+     procedure.
+  2. [`modules/github-repository/variables.tf`](../../../modules/github-repository/variables.tf):
+     `profile`, the `policy` override object, and every other argument.
+  3. [`repositories.tf`](../../../repositories.tf): existing blocks to copy
+     the style from.
+  4. [`teams.tf`](../../../teams.tf): `local.engineering_repositories`.
+  5. [`imports.tf`](../../../imports.tf): only when the repository already
+     exists.
 
-## Steps
+## Process
 
-### 1) Understand current conventions
-- Read `repositories.tf` to see existing module blocks and ordering/style.
-- Read `modules/github-repository/variables.tf` to understand available inputs and defaults.
-- Consult the `design-decisions` skill for repo conventions (ADR-0014: use topics not name prefixes for infra; ADR-0001/0003/0023 context as relevant).
-- Note existing patterns: infra repos typically get `topics = ["infrastructure", ...]`, public vs private, branch protection settings, merge settings.
+1. Pick the `profile`: `standard` (the default) for a new repository,
+   `adopted_legacy` for an existing one adopted as it is, or `terraform_iac`
+   for a repository gated by its own plan pipeline. Set in `policy` only
+   what differs from the profile.
+2. Add the module block to `repositories.tf`. The module name is the
+   repository name in snake_case (`servicenow-sdk-for-go` becomes
+   `servicenow_sdk_for_go`). Use topics, not name prefixes, to group
+   repositories.
+3. Add `module.<name>.name` to `local.engineering_repositories` in
+   `teams.tf`. Refer to the repository by that output everywhere, never by
+   a string.
+4. If the repository already exists, add an import block to `imports.tf`
+   and follow the rules in that file's header comment. Without it, the plan
+   tries to create a repository that's already there:
+   ```hcl
+   import {
+     to = module.<module_name>.github_repository.this
+     id = "<repository-name>"
+   }
+   ```
+   Once the apply lands and a later plan is clean, delete the block.
+5. Hand off to `commit-push-pr`. A typical title is
+   `feat(github): #<n> add the <name> repository`.
 
-### 2) Gather repository details
-Ask the user for (or infer from request):
-- Repository name (e.g. `homeassistant-iac`, `my-service`)
-- Description (clear, concise)
-- Visibility (`public` or `private`) — default public if not specified
-- Topics (e.g. `["infrastructure", "terraform", "home-assistant"]`). For infra/tooling, include `"infrastructure"`.
-- Auto-init? Usually `false` if importing existing repo with content; `true` only if creating brand new empty repo via Terraform (rare here).
-- Branch protection: enabled/disabled. If enabled, `required_approving_review_count` (0 for solo-maintained) and `required_status_checks` (commonly `["Plan", "Lint PR title"]`).
-- Merge settings: `allow_squash_merge`, `allow_merge_commit`, `allow_rebase_merge`, `delete_branch_on_merge`. Match similar repos (e.g. gitops uses squash+merge allowed, rebase false, delete on merge true).
-- Pages/wiki/projects as needed.
+## Output
 
-### 3) Add the module block
-Add a new module block to `repositories.tf`, following the exact style of existing blocks. Place it logically near similar repos or at the end — maintain consistent formatting and comments.
+The changed `repositories.tf`, `teams.tf`, and, for an existing
+repository, `imports.tf`.
 
-Use this template structure:
-```hcl
-module "repo_name_snake_case" {
-  source = "./modules/github-repository"
+## Check
 
-  name        = "repo-name-kebab"
-  description = "..."
-  visibility  = "public"
-  topics      = ["infrastructure", ...]
-  auto_init   = false
+From the repo root, these must pass. CI runs the same three before the plan.
 
-  # optional settings...
-  enable_branch_protection        = true
-  required_approving_review_count = 0
-  required_status_checks          = ["Plan", "Lint PR title"]
-}
+```bash
+terraform fmt -check -recursive
+terraform init -backend=false -input=false >/dev/null && terraform validate
+tflint
 ```
 
-Convert repo name to snake_case for module name (e.g. `homeassistant-iac` → `homeassistant_iac`).
-
-### 4) Format and validate
-- Run `terraform fmt -recursive` to ensure formatting.
-- Run `terraform validate` to catch syntax/config issues (note: may fail if modules not installed; that’s expected in some environments — report the result).
-
-### 5) Prepare for commit/PR
-- Stage the change (`git add repositories.tf`).
-- Commit following Conventional Commits: `feat: add <repo-name> repository module` with a brief body.
-- Create a feature branch if not already on one (use `branch` skill if helpful).
-- Push and open PR (use `commit-push-pr` skill or standard git/gh). Include "no-issue-required" label if no related issue.
-
-## Notes
-- Never modify other repos' settings without reason.
-- If the repo might already exist and needs importing, note that imports are handled in `imports.tf` separately — this skill only adds the module definition.
-- Follow ADR guidance: for infra repos include "infrastructure" topic; avoid relying on name prefixes.
-- Keep changes minimal and consistent with surrounding style.
+The `Plan` check on the PR is the final check. It must show the repository
+being created, or imported, and nothing destroyed.

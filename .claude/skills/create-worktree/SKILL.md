@@ -1,60 +1,48 @@
 ---
 name: create-worktree
-description: Use whenever the user asks to "create a worktree", "make a worktree", "start a worktree for X", "set up a worktree", or wants a git worktree created for a branch. Similar to the branch skill but creates a git worktree (either attached to a new or existing branch) in an appropriate location, resolves base, fetches fresh, and verifies the worktree is ready.
+description: >-
+  Creates a git worktree under .claude/worktrees/ on a new branch cut from the fresh default branch,
+  or on an existing branch. Reuses an existing worktree instead of recreating it. Use when the user
+  asks to "create a worktree", "make a worktree for issue N", or "start a worktree for X".
 ---
 
-# Create Worktree Skill
+# create-worktree: a separate checkout for one branch
 
-Creates a git worktree following trunk-first flow and repo conventions. Mirrors the branch skill's safety guards while producing a usable worktree directory.
-
-## When to use
-- User wants to work in an isolated worktree
-- "create worktree for issue #N", "make worktree for feature X"
-- Need a separate checkout without affecting main working tree
+A worktree is a second working directory on its own branch, so work there
+doesn't disturb the main checkout. Worktrees in this repo live under
+`.claude/worktrees/`, which is gitignored.
 
 ## Inputs
-Optional argument: explicit worktree name/path hint, branch name, work description, or issue reference (#123/URL/title). If omitted, derive from current context.
 
-## Safety guards
-- Never delete or recreate an existing worktree; if target exists, report and suggest using it
-- Never base off a stale local base branch; fetch to keep fresh
-- Flag dirty working tree in current repo (inform user) but don't block unless specified
-- Avoid placing worktrees in restricted dirs; prefer sibling of repo or /tmp/claude-*/ paths consistent with environment
+- Working: the argument, which is one of a worktree name, a branch name, an
+  issue reference, or a work description.
+- Reference: [`../branch/SKILL.md`](../branch/SKILL.md), steps 2 to 4, for
+  naming; [`../_shared/git-safety.md`](../_shared/git-safety.md).
+- Tool: [`../_tools/default-branch.sh`](../_tools/default-branch.sh).
 
-## Steps
+## Process
 
-1) **Resolve repo context**
-- Confirm we're in a git repo
-- Identify default branch (usually `main` via `git symbolic-ref refs/remotes/origin/HEAD` or `git remote show origin`)
-- Fetch origin to ensure base is fresh
+1. Run `base=$(sh .claude/skills/_tools/default-branch.sh)` and
+   `git fetch origin --prune`.
+2. Name the branch the way the `branch` skill does. Name the worktree with
+   the branch's description part, for example `concurrency-groups`. The
+   path is `.claude/worktrees/<name>`.
+3. Check `git worktree list --porcelain`. If the path or the branch is
+   already checked out in a worktree, report that worktree and stop.
+4. Create the worktree:
+   - Existing branch, local or on `origin`:
+     `git worktree add .claude/worktrees/<name> <branch>`
+   - New branch:
+     `git worktree add -b <branch> .claude/worktrees/<name> origin/<base>`
 
-2) **Determine branch and worktree path**
-- Derive short kebab-case branch name from input if creating new branch (Conventional-Commit style orientation: `feat/`, `fix/`, `chore/`, etc. based on description)
-- Choose worktree path: if user specified absolute/path, use it; else prefer `../<repo>-<suffix>` or `/tmp/claude-<uid>/-workspaces-<repo>/wt-<suffix>` style matching existing worktrees in this env
-- Ensure parent dir exists; avoid clobbering existing worktree/dir
+   Inside Claude Code, the `EnterWorktree` tool with `path` switches the
+   session into the new worktree.
 
-3) **Create worktree**
-- If branch exists remotely or locally: create worktree attached to that branch (`git worktree add <path> <branch>`)
-- If creating new branch: create from fresh base (`git worktree add -b <branch> <path> <base>`) where base is default branch
+## Output
 
-4) **Verify**
-- List worktrees and show path/branch/HEAD
-- Provide commands to cd into worktree and next steps
+The worktree path, its branch, and the base commit.
 
-5) **Report**
-Return: worktree path, branch, base, and verification output. Also note any warnings (dirty tree, existing worktree, etc.)
+## Check
 
-## Implementation
-Use shell commands via `functions.shell`. Prefer dedicated git worktree commands. Do not force operations.
-
-Example:
-```bash
-git fetch origin
-base=$(git symbolic-ref --short refs/remotes/origin/HEAD | sed 's@origin/@@')
-branch=feat/my-change
-path=../infra-terraform-my-change
-git worktree add -b "$branch" "$path" "$base"
-git worktree list --porcelain | grep -A1 "worktree $path" || true
-```
-
-But adjust to environment constraints (permissions) and existing naming.
+`git -C .claude/worktrees/<name> branch --show-current` prints the branch,
+and `git -C .claude/worktrees/<name> status` is clean.

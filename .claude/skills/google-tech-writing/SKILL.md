@@ -12,7 +12,7 @@ description: >-
   "simply"/"easy", anthropomorphism, or Latin abbreviations ("e.g.", "i.e.",
   "etc."). USE when drafting, editing, or reviewing any prose the repo will
   consume, including replies to the user. USE proactively to self-review prose
-  before sending. Not for install.sh logic or feature behavior, which have their own
+  before sending. Not for Terraform or workflow logic, which have their own
   conventions.
 ---
 
@@ -102,10 +102,10 @@ skill is the distilled version.
 
 | Surface | Do | Don't |
 |---|---|---|
-| Reply to the user | "Done. PR #762 is open." | "I have gone ahead and opened PR #762 for you!" |
-| Commit message | "Add cache mount to go-cache feature" | "go-cache now persists the Go build cache across rebuilds, also fixed a mount path edge case, please review" |
+| Reply to the user | "Done. PR #198 is open." | "I have gone ahead and opened PR #198 for you!" |
+| Commit message | "give plan and apply their own concurrency groups" | "plan and apply now have separate groups, also fixed a typo in drift, please review" |
 | PR description | "Rewrites the skill from a catalog into a rulebook." | "This PR addresses the issue where the skill was basically just a catalog of the existing ADRs, which was, like, not triggering when needed." |
-| Issue write-up | "When `limit` is zero, the request omits the parameter." | "The requests were failing because of an issue with the limit parameter." |
+| Issue write-up | "When `policy` is empty, the module uses the profile values." | "Things were broken because of an issue with the policy variable." |
 | Code comment | "Retry up to 3 times. The server returns 429 on throttle." | "Here we are just retrying the request repeatedly." |
 | Skill / docs | "Use active voice. Clear prose survives translation." | "One of the many things that we should all be doing is using the active voice in our writings." |
 
