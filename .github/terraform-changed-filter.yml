@@ -1,12 +1,18 @@
 # The single definition of "terraform-changing PR" (ADR-0002).
 #
-# Consumed by dorny/paths-filter in terraform-pr.yml (both the `validate` and
-# `plan` jobs). The `terraform` filter's output decides whether those jobs
-# do real work or no-op so the required `Plan` check always reports
-# (ADR-0002).
+# Readers:
+# - dorny/paths-filter in terraform-pr.yml (both the `validate` and `plan`
+#   jobs). The `terraform` filter's output decides whether those jobs do
+#   real work or no-op, so the required `Plan` check always reports
+#   (ADR-0002).
+# - .github/scripts/terraform_changed.py, which models paths-filter's glob
+#   matching. terraform-plan-command.yml runs it on the default branch's copy
+#   of this file to decide whether `/plan` may take the plan lock (ADR-0010).
+#   The script supports literals, `*`, and `**`, and fails on any other
+#   syntax, so extend the script before using more.
 #
 # terraform-apply.yml's `on.push.paths` can't read this file, so every entry
-# there must be matched by a pattern here -- ADR-0002's superset rule,
+# there must be matched by a pattern here: ADR-0002's superset rule,
 # enforced by .github/scripts/check-terraform-paths.py (run by the
 # terraform-paths workflow).
 terraform:

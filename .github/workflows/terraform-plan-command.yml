@@ -7,8 +7,10 @@ name: Terraform Plan Command
 # Security shape: `issue_comment` workflows run the DEFAULT branch's copy of
 # this file with the plan role's `ref:refs/heads/main` OIDC subject (already
 # trusted by tf-iams' plan_refs), and this workflow never checks out or runs
-# PR code. The actual plan still runs from terraform-pr.yml under the PR's own
-# `pull_request` trust; `/plan` only takes the lock and re-runs that workflow.
+# PR code: it checks out only the Terraform-changed filter and its evaluator,
+# from the default branch. The actual plan still runs from terraform-pr.yml
+# under the PR's own `pull_request` trust; `/plan` only takes the lock and
+# re-runs that workflow.
 on:
   issue_comment:
     types: [created]
@@ -71,6 +73,20 @@ jobs:
               ;;
           esac
 
+      # The Terraform-changed predicate and its evaluator, from the default
+      # branch only: never PR code (ADR-0010). Sparse, so nothing else from
+      # the repo lands on the runner.
+      - name: Check out the Terraform-changed filter from the default branch
+        if: steps.cmd.outputs.name == 'plan' && steps.authz.outputs.ok == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/terraform-changed-filter.yml
+            .github/scripts/terraform_changed.py
+
       - name: Check the PR can be planned
         if: steps.cmd.outputs.name == 'plan' && steps.authz.outputs.ok == 'true'
         id: pr
@@ -78,15 +94,18 @@ jobs:
           info="$(gh pr view "${PR}" --repo "${GITHUB_REPOSITORY}" \
             --json state,isCrossRepository,headRefOid --jq '[.state,.isCrossRepository,.headRefOid]|@tsv')"
           read -r state cross sha <<<"${info}"
-          # Must match .github/terraform-changed-filter.yml (ADR-0002). That
-          # file can't be read here (this workflow never checks out code), and
-          # check-terraform-paths.py does not cover this copy, so change both.
-          tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename' \
-            | grep -cE '\.tf$|^\.terraform\.lock\.hcl$|^\.tflint\.hcl$|^\.github/workflows/terraform-apply\.yml$' || true)"
+          # The same predicate terraform-pr.yml uses (ADR-0002). A rename
+          # counts under both names, as it does in dorny/paths-filter. If the
+          # file list can't be fetched or the script can't evaluate the filter
+          # (exit 2), this step fails before the lock is taken.
+          set -o pipefail
+          tf="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)' \
+            | python3 .github/scripts/terraform_changed.py)"
           reasons=()
           [ "${state}" = "OPEN" ] || reasons+=("this PR is not open")
           [ "${cross}" = "false" ] || reasons+=("fork PRs cannot plan (no OIDC access)")
-          [ "${tf}" -gt 0 ] || reasons+=("this PR changes no Terraform files, so it needs no plan lock")
+          [ "${tf}" = "true" ] || reasons+=("this PR changes no Terraform files, so it needs no plan lock")
           reason=""
           for r in "${reasons[@]}"; do reason="${reason:+${reason}; }${r}"; done
           if [ -n "${reason}" ]; then
