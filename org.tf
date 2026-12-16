@@ -48,9 +48,12 @@ resource "github_organization_settings" "this" {
   }
 }
 
+# Daily account (ADR-0049): a member, not an owner. To escalate, set role to
+# "admin" in a plan-gated PR and revert it in another. The resource keeps its
+# historical name "owner" so the state address doesn't move.
 resource "github_membership" "owner" {
   username = "michaeldcanady"
-  role     = "admin"
+  role     = "member"
 
   lifecycle {
     prevent_destroy = true
