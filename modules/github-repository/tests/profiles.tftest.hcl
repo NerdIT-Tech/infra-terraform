@@ -83,7 +83,7 @@ run "terraform_iac" {
     condition = (
       length(github_repository_ruleset.default) == 1 &&
       github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
-      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint PR title"])
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint PR title / Lint PR title"])
     )
     error_message = "terraform_iac default-branch ruleset changed"
   }

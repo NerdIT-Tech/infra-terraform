@@ -43,7 +43,7 @@ locals {
       delete_branch_on_merge          = true
       enable_branch_protection        = true
       required_approving_review_count = 0
-      required_status_checks          = ["Plan", "Lint PR title"]
+      required_status_checks          = ["Plan", "Lint PR title / Lint PR title"]
     }
   }
 

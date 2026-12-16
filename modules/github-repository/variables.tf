@@ -8,7 +8,7 @@ variable "profile" {
                        branch protection.
       terraform_iac  - Terraform-managed repo gated by the plan pipeline:
                        branch protection, 0 reviews, "Plan" and
-                       "Lint PR title" required.
+                       "Lint PR title / Lint PR title" required.
   EOT
   type        = string
   default     = "standard"

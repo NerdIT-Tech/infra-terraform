@@ -55,4 +55,8 @@ the gap between what was reviewed and what is applied.
 - The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
   successful apply and kept when the apply fails.
 - Required check names are tested against job names
-  (`check-required-checks.py`). Renaming a job updates both.
+  (`check-required-checks.py`). Renaming a job updates both. A job that
+  calls a reusable workflow reports as `<caller job> / <called job>`, so the
+  profile requires `Lint PR title / Lint PR title`. The called job's name
+  lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
+  pinned SHA and the profile in the same PR.
