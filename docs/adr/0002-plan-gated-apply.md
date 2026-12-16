@@ -48,6 +48,10 @@ the gap between what was reviewed and what is applied.
   `terraform-apply.yml`.
 - Adding an apply path without covering it in the filter fails the
   `terraform-paths` check (`.github/scripts/check-terraform-paths.py`).
+- `.github/scripts/terraform_changed.py` is the only reader of the filter
+  besides `dorny/paths-filter`, and models its glob matching. A pattern
+  that uses syntax the script doesn't model fails the `terraform-paths`
+  check, so extend the script first.
 - Don't add another workflow to the `terraform-apply` concurrency group: it
   can replace a pending apply.
 - `terraform-release-lock` deletes the lock whoever owns it. A cancelled PR

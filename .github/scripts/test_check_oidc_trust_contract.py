@@ -6,7 +6,8 @@ import unittest
 
 here = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location("chk", here / "check-oidc-trust-contract.py")
-chk = spec.loader.load_module()
+chk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chk)
 
 TRUST = """
 module "other" {

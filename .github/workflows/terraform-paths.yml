@@ -2,6 +2,8 @@ name: Terraform paths
 
 # Enforces ADR-0002's superset rule: terraform-apply.yml's push
 # paths must be covered by the PR predicate in terraform-changed-filter.yml.
+# Also tests terraform_changed.py, the one reader of that predicate, and that
+# terraform-plan-command.yml evaluates the filter through it (ADR-0010).
 
 on:
   pull_request:
@@ -9,6 +11,7 @@ on:
       - ".github/terraform-changed-filter.yml"
       - ".github/workflows/terraform-apply.yml"
       - ".github/workflows/terraform-paths.yml"
+      - ".github/workflows/terraform-plan-command.yml"
       - ".github/scripts/**"
 
 concurrency:
@@ -29,7 +32,9 @@ jobs:
           persist-credentials: false
 
       - name: Run table tests
-        run: python3 .github/scripts/test_check_terraform_paths.py
+        run: |
+          python3 .github/scripts/test_terraform_changed.py
+          python3 .github/scripts/test_check_terraform_paths.py
 
       - name: Check superset
         run: python3 .github/scripts/check-terraform-paths.py
