@@ -47,4 +47,7 @@ plan job the apply environment would give it the apply role's subject.
   apply role's IAM policy changes.
 - The `*-plan`/`*-apply` globs come from `tf-iams`' `role_name_globs` output.
   Changing the naming convention changes what the apply role can manage.
+- The apply role's IAM scope covers more than `*-plan`/`*-apply`. It also
+  manages the operator user and read-only role, on the exact ARNs from
+  `read-only-access`' `managed_arns` output (ADR-0011).
 - Two repos pointed at the same state key share state again.
