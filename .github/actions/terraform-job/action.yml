@@ -15,9 +15,11 @@ inputs:
       assumes TF_AWS_APPLY_ROLE_ARN, which can (ADR-0003).
     required: true
   vars:
+    # No expression syntax in descriptions: the runner evaluates it while it
+    # loads the action, where `vars` doesn't exist (test_local_actions.py).
     description: >-
-      The caller's `vars` context as `${{ toJSON(vars) }}`. A composite
-      action can't read `vars` itself.
+      The caller's `vars` context, serialized with the toJSON function. A
+      composite action can't read `vars` itself.
     required: true
   github-app-pem:
     description: >-
