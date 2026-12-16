@@ -1,6 +1,6 @@
 locals {
-  # Policy defaults per repository shape (ADR-0029). Every key is overridable
-  # through var.policy (ADR-0034); a null or omitted attribute means "use the
+  # Policy defaults per repository shape (ADR-0005). Every key is overridable
+  # through var.policy (ADR-0005); a null or omitted attribute means "use the
   # profile". To add a knob: add the key to each profile below and one
   # optional(...) attribute to var.policy.
   profiles = {
@@ -31,7 +31,7 @@ locals {
       required_status_checks          = []
     }
     # required_status_checks must equal workflow job names; checked offline by
-    # .github/scripts/check-required-checks.py (ADR-0039).
+    # .github/scripts/check-required-checks.py (ADR-0002).
     terraform_iac = {
       auto_init                       = false
       has_wiki                        = false
@@ -84,7 +84,7 @@ resource "github_repository" "this" {
   # below when enable_pages is set -- ignore_changes here stops this
   # resource's own refresh from fighting that one over the pages block.
   #
-  # Two separate guards against losing a repo (ADR-0046, ADR-0023):
+  # Two separate guards against losing a repo (ADR-0006, ADR-0005):
   #
   # - prevent_destroy blocks destroying or replacing the resource while this
   #   block exists, e.g. an attribute change that forces a new repo. It does
@@ -122,7 +122,7 @@ resource "github_repository_pages" "this" {
   build_type = "workflow"
 }
 
-# Default-branch protection as a repository ruleset (ADR-0045), replacing
+# Default-branch protection as a repository ruleset (ADR-0005), replacing
 # classic branch protection. Each profile knob maps one-to-one: review count
 # -> pull_request, status checks -> required_status_checks (strict), enable
 # flag -> count. enforce_admins = false keeps the classic behaviour of letting
@@ -181,7 +181,7 @@ resource "github_repository_ruleset" "default" {
   }
 }
 
-# Environments (ADR-0045). Keyed by environment name; none by default.
+# Environments (ADR-0005). Keyed by environment name; none by default.
 resource "github_repository_environment" "this" {
   for_each = var.environments
 
@@ -216,7 +216,7 @@ locals {
     }
   ]...)
 
-  # The CI role ARNs the plan/apply workflows read (ADR-0042). Derived, so
+  # The CI role ARNs the plan/apply workflows read (ADR-0005). Derived, so
   # they cannot be mistyped or go stale; var.actions_variables may not set them.
   ci_variables = var.ci == null ? {} : {
     TF_AWS_PLAN_ROLE_ARN  = module.ci[0].plan_role_arn
@@ -242,9 +242,9 @@ resource "github_actions_variable" "this" {
   value         = each.value
 }
 
-# Optional AWS CI role pair for this repo (ADR-0042). The repo's identity
+# Optional AWS CI role pair for this repo (ADR-0005). The repo's identity
 # comes from github_repository.this.name, never from the caller, so a role
-# pair cannot be minted for a repo this module does not manage (ADR-0030).
+# pair cannot be minted for a repo this module does not manage.
 # count-guarded: repos without `ci` plan with no diff.
 module "ci" {
   source = "../aws/tf-iams"

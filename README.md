@@ -13,30 +13,29 @@ teams/permissions/etc. as they're added later.
 - `modules/github-repository/` — reusable module wrapping `github_repository`
   and (optionally) branch protection on its default branch. Every managed
   repo is one module call, not a copy-pasted resource block
-  ([ADR-0009](docs/adr/0009-one-module-per-repo.md)).
+  ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - `modules/aws/tf-iams/` — reusable module wrapping one repo's plan/apply AWS
   IAM role pair: OIDC trust (branches, GitHub Actions environment, and/or
   specific workflow files) plus scoped Terraform state S3 access
-  ([ADR-0020](docs/adr/0020-modularize-ci-roles.md)).
+  ([ADR-0004](docs/adr/0004-ci-role-trust.md)).
 - `repositories.tf` — one `module` block per repository this org manages,
   including `infra-terraform` itself
-  ([ADR-0023](docs/adr/0023-manage-infra-terraform-repo-via-normal-pipeline.md)).
+  ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - CI role pairs — a repo's AWS plan/apply IAM roles come from the optional
   `ci` argument on its `modules/github-repository` call (see
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
-  [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
-  [ADR-0020](docs/adr/0020-modularize-ci-roles.md), and
-  [ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)).
+  [ADR-0004](docs/adr/0004-ci-role-trust.md) and
+  [ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - `org.tf` — org settings and the owner's membership; `imports.tf` adopts live
   objects. Environments, Actions variables and default-branch rulesets are
   inputs of the repository module; `terraform-drift.yml` opens an issue when
   live state drifts
-  ([ADR-0045](docs/adr/0045-rulesets-replace-branch-protection-and-org-objects.md)).
+  ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - `providers.tf`, `versions.tf`, `variables.tf`, `outputs.tf` — root wiring.
 - `trust-root.tf` — this repo's own state backend (S3 bucket, GitHub OIDC
   provider) and `infra-terraform`'s *own* plan/apply role pair. It lives in
   the same config and state as everything else
-  ([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)), but CI can
+  ([ADR-0003](docs/adr/0003-state-and-trust-root.md)), but CI can
   only *plan* it, never apply it — see
   [Changing the state backend](#changing-the-state-backend).
 
@@ -48,22 +47,21 @@ a new module name and `name`, and adjust the other arguments. See
 (visibility, topics, merge settings, branch protection, etc). Pick a
 `profile` (`standard` when omitted, `adopted_legacy`, `terraform_iac`) and
 state only what differs from it
-([ADR-0029](docs/adr/0029-repo-module-owns-policy-via-profiles.md)).
+([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 Add the new module's `name` output to `local.engineering_repositories` in
 `teams.tf` too, so the engineering team gets push access
-([ADR-0049](docs/adr/0049-break-glass-owner-account.md)).
+([ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)).
 
-If the repo also needs an App installation, reference it as
-`module.<name>.name`, never as a string
-([ADR-0030](docs/adr/0030-repo-identity-by-module-output.md)).
+Elsewhere in the root config, refer to a repo as `module.<name>.name`, never
+as a string: a typo then fails the plan instead of naming a repo that doesn't
+exist.
 
 ### App installation access
 
 GitHub Apps can't be created via Terraform, and this repo no longer manages
 which repos an installed App can access. Do that by hand in the GitHub UI
-(**Settings → Installations → Configure**). See
-[ADR-0043](docs/adr/0043-delete-github-app-installation-module.md) for why
-and what a replacement would need.
+(**Settings → Installations → Configure**). The module that used to manage
+it was never called, so it was deleted.
 
 ### Adding a Terraform-consuming repo
 
@@ -72,14 +70,13 @@ shared state bucket (today: `gitops`) — not every repo managed above needs
 this. Set the module's `ci` argument in `repositories.tf` (see gitops's
 block): `github_owner = var.github_owner`, `oidc_provider_arn`,
 `state_bucket_arn` (as gitops does, from `trust-root.tf`), and a `config`
-with its `state_keys` and, optionally
-([ADR-0020](docs/adr/0020-modularize-ci-roles.md)); never set `repo_name`,
+with its `state_keys` and, optionally, the settings below; never set `repo_name`,
 the module supplies it from its own name
-([ADR-0042](docs/adr/0042-repo-module-owns-ci-identity.md)):
+([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)):
 
 - `plan_environment`/`apply_environment` if that repo's jobs declare a
   GitHub Actions environment other than `"production"` — see
-  [ADR-0018](docs/adr/0018-plan-role-trusts-optional-repo-environment-claim.md).
+  [ADR-0004](docs/adr/0004-ci-role-trust.md).
 - `plan_refs` (default `["main"]`) — branches, beyond the always-trusted
   `pull_request` run, whose push-triggered plan job is trusted.
 - `apply_refs` (default `[]`) — branches *additionally* trusted for apply
@@ -99,8 +96,8 @@ own `TF_AWS_PLAN_ROLE_ARN`/`TF_AWS_APPLY_ROLE_ARN` Actions variables —
 same shape as this repo's own wiring below, just for the other repo.
 
 This is a normal reviewed PR through this repo's own plan-gated pipeline
-([ADR-0003](docs/adr/0003-plan-gated-apply-pipeline.md)), not a hand-run
-hand-run apply — see [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
+([ADR-0002](docs/adr/0002-plan-gated-apply.md)), not a hand-run
+apply — see [ADR-0004](docs/adr/0004-ci-role-trust.md)
 for why, and for the one exception (`infra-terraform`'s own role pair,
 still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
@@ -114,7 +111,7 @@ Anything in `trust-root.tf` — the bucket and its settings, the OIDC
 provider, `infra-terraform`'s own roles and their policies — is in this
 repo's normal state, so every PR plan shows drift or changes to it. But CI's
 apply role deliberately has no permission to change any of it
-([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)): a PR that
+([ADR-0003](docs/adr/0003-state-and-trust-root.md)): a PR that
 changes those resources will plan fine and then fail at apply with
 `AccessDenied`. Land such a change by running `terraform apply` locally, with
 admin credentials, against this same backend (`terraform init` with the
@@ -165,14 +162,12 @@ terraform plan
 
 State lives in an S3 bucket, locked natively via S3's conditional-write
 locking (`use_lockfile`, Terraform >= 1.10 — see `required_version` in
-`versions.tf`) ([ADR-0010](docs/adr/0010-s3-state-backend.md), which
-supersedes the earlier Actions-cache approach in
-[ADR-0002](docs/adr/0002-local-state-via-actions-cache.md)). The bucket
+`versions.tf`) ([ADR-0003](docs/adr/0003-state-and-trust-root.md)). The bucket
 and this repo's *own* AWS IAM role pair are defined in
 [`trust-root.tf`](trust-root.tf), in this same config and state
-([ADR-0026](docs/adr/0026-merge-bootstrap-into-main-state.md)); CI can plan
+([ADR-0003](docs/adr/0003-state-and-trust-root.md)); CI can plan
 them but only a hand-run apply can change them. Every *other*
-Terraform-consuming repo's role pair is created by this repo's own CI ([ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md)
+Terraform-consuming repo's role pair is created by this repo's own CI ([ADR-0004](docs/adr/0004-ci-role-trust.md)
 — see [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo)).
 
 `versions.tf`'s `backend "s3" {}` block is empty on purpose: bucket/region
@@ -205,7 +200,7 @@ assuming one of two IAM roles defined in `trust-root.tf`:
    OIDC provider and this repo's role pair. Then add the empty `backend "s3"
    {}` init flags below and run `terraform init -migrate-state` to move
    that local state into the bucket it just created. (Only needed for a
-   brand-new account — the live account was migrated per ADR-0026.)
+   brand-new account; the live account is already migrated.)
 2. Note the outputs: `state_bucket` and `infra_terraform_role_arns`.
 3. **Settings → Secrets and variables → Actions → Variables**, add:
    - `AWS_REGION`
@@ -226,7 +221,7 @@ underlying logic — the composite actions `terraform-pr.yml`/
 `conventional-commits.yml`/`yaml-lint.yml`/`actionlint.yml` call — lives in
 [`NerdIT-Tech/.github`](https://github.com/NerdIT-Tech/.github), pinned by
 version tag (or commit SHA where no tag exists yet); see
-[ADR-0021](docs/adr/0021-migrate-plan-apply-actions-to-shared-repo.md) for
+[ADR-0007](docs/adr/0007-shared-composite-actions.md) for
 why and what stayed local (`.github/actions/semantic-pull-request`).
 
 - **`terraform-pr.yml`** — runs on every pull request that touches `*.tf`
@@ -238,35 +233,33 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
   `workflow_dispatch`.
   - `resolve-pr` checks whether the push is a merged PR; if so, `plan`
     reuses that PR's already-reviewed `tfplan` artifact instead of
-    re-planning ([ADR-0004](docs/adr/0004-reuse-pr-plan-on-merge.md)).
+    re-planning ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
     Otherwise it plans fresh.
   - `apply` runs under the `production` GitHub Environment (required
     reviewer approval) and applies the exact `tfplan` artifact, never a
     plan recomputed at apply time
-    ([ADR-0003](docs/adr/0003-plan-gated-apply-pipeline.md)). As of
-    [ADR-0019](docs/adr/0019-move-per-repo-ci-roles-out-of-bootstrap.md),
-    this is the job that creates/updates every Terraform-consuming repo's
+    ([ADR-0002](docs/adr/0002-plan-gated-apply.md)). This is also
+    the job ([ADR-0004](docs/adr/0004-ci-role-trust.md)) that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
     with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
-    ([ADR-0005](docs/adr/0005-sticky-pr-plan-comment.md)).
+    ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
 - **`conventional-commits.yml`** — lints the PR title (only) against
   [Conventional Commits](https://www.conventionalcommits.org/)
-  ([ADR-0006](docs/adr/0006-conventional-commit-title-only.md)).
+  ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
 - **`yaml-lint.yml`** — lints every `*.yml`/`*.yaml` file in the repo
   against `.yamllint.yml` on PRs that touch one.
 - **`actionlint.yml`** — lints `.github/workflows/**` and
   `.github/actions/**` with [`actionlint`](https://github.com/rhysd/actionlint)
   on PRs that touch either.
 - **Dependabot** (`.github/dependabot.yml`) — weekly updates for Terraform,
-  GitHub Actions, and devcontainer versions
-  ([ADR-0007](docs/adr/0007-dependabot-scope.md)).
+  GitHub Actions, and devcontainer versions.
 
 This repo merges PRs via **squash-merge only**
-([ADR-0008](docs/adr/0008-squash-merge-only.md)).
+([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
 
 ### One-time repo setup for CI
 
@@ -276,7 +269,7 @@ In the repo's **Settings**:
    reviewers. This is what gates every apply.
 2. **Settings → Secrets and variables → Actions** (repo-level, *not* under
    the `production` Environment from step 1 — see
-   [ADR-0012](docs/adr/0012-plan-jobs-drop-production-environment.md) for
+   [ADR-0004](docs/adr/0004-ci-role-trust.md) for
    why that distinction matters):
    - Secret `TF_GITHUB_APP_PEM` — the **base64** of the GitHub App private
      key file, not the raw PEM text: `base64 -w0 app-private-key.pem`.
@@ -290,7 +283,7 @@ In the repo's **Settings**:
      [One-time AWS setup](#one-time-aws-setup).
 3. **Settings → General → Pull Requests** → set "Default commit message for
    squash merges" to **"Pull request title"**
-   ([ADR-0008](docs/adr/0008-squash-merge-only.md)) — the one merge-related
+   ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)) — the one merge-related
    setting the `github_repository` resource doesn't expose, so it stays a
    manual one-time step even though the merge-method toggles below don't.
 
@@ -298,7 +291,7 @@ Everything else — branch protection requiring the `Plan` and `Lint PR
 title` status checks, "Require branches to be up to date before merging",
 and the squash-only merge-method toggles — is itself Terraform-managed via
 `repositories.tf`'s `module "infra_terraform"` block, the same as every
-other repo this org manages ([ADR-0023](docs/adr/0023-manage-infra-terraform-repo-via-normal-pipeline.md)).
+other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 It takes effect on this repo's own first `terraform apply`, not a manual
 Settings step.
 

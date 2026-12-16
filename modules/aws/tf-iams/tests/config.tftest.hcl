@@ -1,4 +1,4 @@
-# Offline tests for the single `config` object (ADR-0036): omitted keys take
+# Offline tests for the single `config` object: omitted keys take
 # the module's defaults, and a misspelled or mistyped key fails instead of
 # silently leaving the default in place.
 

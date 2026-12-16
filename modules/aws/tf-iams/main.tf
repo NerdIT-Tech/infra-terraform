@@ -1,9 +1,10 @@
 # ARNs for the sub claim's fixed shapes are built here rather than passed in
 # pre-formatted, so callers only ever hand this module raw inputs (branch
-# names, environment names, workflow file names) -- see ADR-0013 for why the
+# names, environment names, workflow file names) -- see ADR-0004 for why the
 # "@*" wildcards after the org and repo names are required, not cosmetic.
 locals {
-  # The only place the optional config keys' defaults are written (ADR-0036).
+  # The only place the optional config keys' defaults are written, so callers and
+  # validations never restate them.
   config_defaults = {
     plan_refs         = ["main"]
     apply_refs        = []
@@ -16,7 +17,8 @@ locals {
 
   # Required keys (no default). The values are type exemplars only; they are
   # never merged into local.config. Adding a key here or to config_defaults is
-  # all the validations on var.config need (ADR-0041).
+  # all the validations on var.config need: they derive the allowed keys and
+  # their kinds from these two maps.
   config_required = {
     repo_name  = ""
     state_keys = []
@@ -38,7 +40,7 @@ locals {
   # regardless of branch. plan_refs adds push-triggered branches (e.g. the
   # apply pipeline's own plan job, which runs on push to main);
   # plan_environment adds an environment-based pattern alongside these, not
-  # instead of them (ADR-0018) -- a plan job might run other triggers that
+  # instead of them (ADR-0004) -- a plan job might run other triggers that
   # never declare an environment.
   plan_sub_values = concat(
     ["${local.repo_sub_prefix}:pull_request"],
@@ -56,7 +58,8 @@ locals {
   plan_workflow_patterns  = [for wf in local.config.plan_workflows : "${var.github_owner}/${local.config.repo_name}/.github/workflows/${wf}@*"]
   apply_workflow_patterns = [for wf in local.config.apply_workflows : "${var.github_owner}/${local.config.repo_name}/.github/workflows/${wf}@*"]
 
-  # The one definition both role kinds are generated from (ADR-0032). Keys
+  # The one definition both role kinds are generated from, so the
+  # two roles can't drift apart. Keys
   # are the role kind and are part of resource addresses
   # (aws_iam_role.this["plan"]) -- renaming one is a state move.
   #   role_suffix      -> role name "<repo_name>-<role_suffix>"
@@ -159,7 +162,7 @@ resource "aws_iam_role_policy" "state_access" {
   policy = data.aws_iam_policy_document.state_access[each.key].json
 }
 
-# Caller-supplied extra inline policies (ADR-0033). Keys are
+# Caller-supplied extra inline policies (ADR-0004). Keys are
 # "<kind>/<policy name>", so a name may repeat across kinds. The address is
 # part of state: renaming a policy replaces the IAM object.
 locals {

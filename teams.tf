@@ -1,4 +1,4 @@
-# The engineering team (ADR-0049): push access to every managed repo, never
+# The engineering team (ADR-0008): push access to every managed repo, never
 # admin, so its members don't get a repo's Settings tab. The daily account
 # gets push access here instead of through default_repository_permission.
 resource "github_team" "engineering" {

@@ -1,9 +1,9 @@
-# Adoption of live org objects (ADR-0045). Each plan must read "N to import,
+# Adoption of live org objects (ADR-0005). Each plan must read "N to import,
 # 0 to change" for the objects whose declaration matches live state; delete a
 # block once its apply has landed and a later plan is clean. The repository,
 # org-settings, owner-membership and `main` ruleset imports are gone: their
 # applies succeeded (#178, #179). The blocks below wait on a clean apply of
-# #180's environments and Actions variables (ADR-0040).
+# #180's environments and Actions variables.
 
 import {
   to = module.infra_terraform.github_repository_environment.this["production"]

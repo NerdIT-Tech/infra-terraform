@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if a Terraform plan deletes a GitHub repository without opt-in.
 
-ADR-0046 / issue #136: `prevent_destroy` is a lifecycle rule inside the
+ADR-0006 / issue #136: `prevent_destroy` is a lifecycle rule inside the
 resource's own configuration, so it vanishes when a `module` block is removed
 or renamed -- the plan then shows a plain destroy. This reads
 `terraform show -json <plan>` and fails when any protected resource has a
