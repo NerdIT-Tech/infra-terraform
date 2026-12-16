@@ -2,22 +2,22 @@
 # repository, copy this block, change the module name/`name`, and adjust
 # the other arguments as needed.
 #
-# Each block names a `profile` (ADR-0029) -- "standard" when omitted -- and
+# Each block names a `profile` (ADR-0005) -- "standard" when omitted -- and
 # states only what differs from it. Profiles live in
 # modules/github-repository/main.tf.
 #
 # Tag repos that are infrastructure/tooling (not an app or library) with
-# `topics = ["infrastructure", ...]` -- see ADR-0014. This replaces naming
-# convention (an `infra-` prefix) as the way to identify them.
+# `topics = ["infrastructure", ...]`, not an `infra-` name prefix: topics can
+# change without renaming the repo.
 
 # infra-terraform manages its own repo settings the same way it manages
 # every other repo here -- there's no chicken-and-egg blocking it the way
 # there is for its own AWS credentials (trust-root.tf): the GitHub
 # App (ADR-0001) already has Administration/Contents access to this repo
 # independent of anything Terraform has created, so the normal plan-gated
-# CI pipeline (ADR-0003) can safely apply changes here too. The repo
+# CI pipeline (ADR-0002) can safely apply changes here too. The repo
 # already existed, so this is adopted via imports.tf rather than created
-# fresh -- see ADR-0023.
+# fresh -- see ADR-0005.
 module "infra_terraform" {
   source = "./modules/github-repository"
 
@@ -30,7 +30,7 @@ module "infra_terraform" {
   # profile terraform_iac: 0 reviews because solo-maintained today; set
   # required_approving_review_count when a second reviewer is added.
 
-  # Live objects adopted via imports.tf (ADR-0045). Role ARNs come from the
+  # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
   # trust root; the apply ARN lives in the production environment's own
   # variables, which this repo does not manage yet.
   environments = {
@@ -208,8 +208,8 @@ module "gitops" {
     delete_branch_on_merge = true
   }
 
-  # AWS plan/apply role pair (ADR-0042). The OIDC provider and state bucket
-  # live in trust-root.tf (same state, ADR-0026).
+  # AWS plan/apply role pair (ADR-0005). The OIDC provider and state bucket
+  # live in trust-root.tf (same state, ADR-0003).
   ci = {
     github_owner      = var.github_owner
     oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
@@ -224,7 +224,7 @@ module "gitops" {
       # gitops's terraform-pr.yml plan job declares `environment: homelab`
       # to reach Proxmox connection secrets/vars scoped to that environment,
       # and its apply job is gated by that same homelab environment -- see
-      # ADR-0018.
+      # ADR-0004.
       plan_environment  = "homelab"
       apply_environment = "homelab"
     }
@@ -232,7 +232,7 @@ module "gitops" {
 
   # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` below.
   # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
-  # plain variable and belongs in a secret (ADR-0045).
+  # plain variable and belongs in a secret (ADR-0005).
   environments = {
     homelab = {}
   }

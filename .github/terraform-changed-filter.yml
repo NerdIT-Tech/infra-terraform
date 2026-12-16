@@ -1,12 +1,12 @@
-# The single definition of "terraform-changing PR" (ADR-0037).
+# The single definition of "terraform-changing PR" (ADR-0002).
 #
 # Consumed by dorny/paths-filter in terraform-pr.yml (both the `validate` and
 # `plan` jobs). The `terraform` filter's output decides whether those jobs
 # do real work or no-op so the required `Plan` check always reports
-# (ADR-0024).
+# (ADR-0002).
 #
 # terraform-apply.yml's `on.push.paths` can't read this file, so every entry
-# there must be matched by a pattern here -- ADR-0015's superset rule,
+# there must be matched by a pattern here -- ADR-0002's superset rule,
 # enforced by .github/scripts/check-terraform-paths.py (run by the
 # terraform-paths workflow).
 terraform:
@@ -15,5 +15,5 @@ terraform:
   - ".tflint.hcl"
   # Not a terraform input, but terraform-apply.yml also triggers on its own
   # file; a PR touching only that file must still produce a tfplan artifact
-  # for the post-merge apply to reuse (ADR-0004, ADR-0015).
+  # for the post-merge apply to reuse (ADR-0002).
   - ".github/workflows/terraform-apply.yml"

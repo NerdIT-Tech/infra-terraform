@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 # Own group: sharing the apply group would let a drift run replace a queued
-# apply (ADR-0047).
+# apply (ADR-0002).
 concurrency:
   group: terraform-drift
   cancel-in-progress: false
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Read-only plan role: cannot write state (ADR-0010). The GitHub App
+      # Read-only plan role: cannot write state (ADR-0003). The GitHub App
       # credentials are the same ones terraform-pr.yml's plan job uses.
       - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
         with:
