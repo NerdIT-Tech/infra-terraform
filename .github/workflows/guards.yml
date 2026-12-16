@@ -14,18 +14,13 @@ name: Guards
 # and that terraform-plan-command.yml evaluates the filter through
 # terraform_changed.py (ADR-0010).
 #
-# No job here is a required status check, so the path filter is safe: a PR
-# that touches none of these files doesn't need the run.
+# "Check repo contract" is a required status check on infra-terraform
+# (repositories.tf). A required check whose workflow never starts blocks the
+# merge forever, so this runs on every PR with no path filter (ADR-0002). The
+# guards are offline and take seconds.
 
 on:
   pull_request:
-    paths:
-      - ".github/scripts/**"
-      - ".github/workflows/**"
-      - ".github/terraform-changed-filter.yml"
-      - "trust-root.tf"
-      - "modules/aws/tf-iams/**"
-      - "modules/github-repository/**"
 
 concurrency:
   group: guards-${{ github.event.pull_request.number }}

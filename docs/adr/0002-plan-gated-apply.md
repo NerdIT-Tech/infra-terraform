@@ -66,3 +66,6 @@ the gap between what was reviewed and what is applied.
   `Lint PR title / Lint PR title`. The called job's name
   lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
   pinned SHA and the profile in the same PR.
+- `guards.yml` runs on every PR because its `Check repo contract` job is a
+  required check on infra-terraform. Don't give it a path filter: a
+  required check that never starts blocks the merge.
