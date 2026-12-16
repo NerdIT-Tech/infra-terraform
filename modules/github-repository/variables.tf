@@ -1,14 +1,14 @@
 variable "profile" {
   description = <<-EOT
     Repository shape. Sets the policy defaults; any attribute set in `policy`
-    overrides the profile. See ADR-0029 for the exact values.
+    overrides the profile. See local.profiles in main.tf for the exact values.
       standard      - new repo: squash-only, branch protection on, 1 review.
       adopted_legacy - pre-existing repo adopted as-is: auto_init off, wiki and
                        projects on, every merge method on, branches kept, no
                        branch protection.
       terraform_iac  - Terraform-managed repo gated by the plan pipeline:
                        branch protection, 0 reviews, "Plan" and
-                       "Lint PR title" required.
+                       "Lint PR title / Lint PR title" required.
   EOT
   type        = string
   default     = "standard"
@@ -83,7 +83,7 @@ variable "vulnerability_alerts" {
 }
 
 variable "default_branch" {
-  description = "Name of the default branch, also used as the branch protection pattern."
+  description = "Name of the default branch, used as the ruleset's name (the ruleset targets ~DEFAULT_BRANCH)."
   type        = string
   default     = "main"
 }
@@ -108,10 +108,10 @@ variable "require_signed_commits" {
 
 variable "policy" {
   description = <<-EOT
-    Per-repository overrides of the profile's policy defaults (ADR-0034). Set
+    Per-repository overrides of the profile's policy defaults (ADR-0005). Set
     only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The ten knobs
-    and their profile values are the ADR-0029 table:
+    profile value. Unknown attributes are rejected by the type. The eleven knobs
+    and their profile values are in local.profiles (main.tf):
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
                                                    importing a repo with content)
@@ -120,6 +120,7 @@ variable "policy" {
       allow_squash_merge              bool         allow squash merges
       allow_merge_commit              bool         allow merge commits
       allow_rebase_merge              bool         allow rebase merges
+      allow_auto_merge                bool         allow `gh pr merge --auto`
       delete_branch_on_merge          bool         delete head branches after merge
       enable_branch_protection        bool         protect the default branch
       required_approving_review_count number       approving reviews required
@@ -133,6 +134,7 @@ variable "policy" {
     allow_squash_merge              = optional(bool)
     allow_merge_commit              = optional(bool)
     allow_rebase_merge              = optional(bool)
+    allow_auto_merge                = optional(bool)
     delete_branch_on_merge          = optional(bool)
     enable_branch_protection        = optional(bool)
     required_approving_review_count = optional(number)
@@ -148,13 +150,13 @@ variable "policy" {
 
 variable "ci" {
   description = <<-EOT
-    Optional AWS plan/apply IAM role pair for this repository (ADR-0042).
+    Optional AWS plan/apply IAM role pair for this repository (ADR-0005).
     Null (default) creates nothing. When set, the module calls
     modules/aws/tf-iams with repo_name taken from this module's own `name`.
       github_owner      GitHub organization that owns the repository.
       oidc_provider_arn ARN of the GitHub Actions OIDC provider.
       state_bucket_arn  ARN of the shared Terraform state bucket.
-      config            tf-iams `config` object (ADR-0036) without repo_name:
+      config            tf-iams `config` object without repo_name:
                         state_keys (required), plan_refs, apply_refs,
                         plan_environment, apply_environment, plan_workflows,
                         apply_workflows. Defaults and the apply_refs warning
@@ -172,5 +174,68 @@ variable "ci" {
   validation {
     condition     = var.ci == null ? true : can(keys(var.ci.config)) && !contains(try(keys(var.ci.config), []), "repo_name")
     error_message = "ci.config must be an object and must not set repo_name; the module supplies it from its own name."
+  }
+}
+
+variable "environments" {
+  description = <<-EOT
+    Deployment environments, keyed by environment name (ADR-0005). Default none.
+      wait_timer          minutes to wait before a deployment proceeds (0-43200)
+      prevent_self_review block the deployer from approving their own run
+      reviewer_users      numeric GitHub user IDs who must approve (max 6 across users and teams)
+      reviewer_teams      numeric team IDs who must approve
+      deployment_branches null = any branch. Otherwise protected_branches = true
+                          limits to protected branches, or a non-empty `patterns`
+                          list limits to those branch name patterns. Exactly one.
+  EOT
+  type = map(object({
+    wait_timer          = optional(number, 0)
+    prevent_self_review = optional(bool, false)
+    reviewer_users      = optional(list(number), [])
+    reviewer_teams      = optional(list(number), [])
+    deployment_branches = optional(object({
+      protected_branches = optional(bool, false)
+      patterns           = optional(list(string), [])
+    }))
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name, e in var.environments : trimspace(name) != "" && e.wait_timer >= 0 && e.wait_timer <= 43200])
+    error_message = "environment names must be non-empty and wait_timer must be 0 to 43200 minutes."
+  }
+
+  validation {
+    condition     = alltrue([for name, e in var.environments : length(e.reviewer_users) + length(e.reviewer_teams) <= 6])
+    error_message = "an environment accepts at most 6 reviewers (users and teams combined)."
+  }
+
+  validation {
+    condition = alltrue([
+      for name, e in var.environments :
+      e.deployment_branches == null ? true : (e.deployment_branches.protected_branches != (length(e.deployment_branches.patterns) > 0))
+    ])
+    error_message = "deployment_branches must set exactly one of protected_branches = true or a non-empty patterns list."
+  }
+}
+
+variable "actions_variables" {
+  description = <<-EOT
+    Repository Actions variables, name => value (ADR-0005). Default none. Not for
+    secrets: values are stored in state and visible in plans. When `ci` is set,
+    TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from the role pair
+    and must not be set here.
+  EOT
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for k in keys(var.actions_variables) : can(regex("^[A-Za-z_][A-Za-z0-9_]*$", k)) && !startswith(upper(k), "GITHUB_")])
+    error_message = "variable names may use letters, digits and underscores, must not start with a digit, and must not start with GITHUB_."
+  }
+
+  validation {
+    condition     = var.ci == null ? true : length(setintersection(keys(var.actions_variables), ["TF_AWS_PLAN_ROLE_ARN", "TF_AWS_APPLY_ROLE_ARN"])) == 0
+    error_message = "TF_AWS_PLAN_ROLE_ARN and TF_AWS_APPLY_ROLE_ARN are derived from `ci`; remove them from actions_variables."
   }
 }

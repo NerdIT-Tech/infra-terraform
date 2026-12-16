@@ -2,22 +2,22 @@
 # repository, copy this block, change the module name/`name`, and adjust
 # the other arguments as needed.
 #
-# Each block names a `profile` (ADR-0029) -- "standard" when omitted -- and
+# Each block names a `profile` (ADR-0005) -- "standard" when omitted -- and
 # states only what differs from it. Profiles live in
 # modules/github-repository/main.tf.
 #
 # Tag repos that are infrastructure/tooling (not an app or library) with
-# `topics = ["infrastructure", ...]` -- see ADR-0014. This replaces naming
-# convention (an `infra-` prefix) as the way to identify them.
+# `topics = ["infrastructure", ...]`, not an `infra-` name prefix: topics can
+# change without renaming the repo.
 
 # infra-terraform manages its own repo settings the same way it manages
 # every other repo here -- there's no chicken-and-egg blocking it the way
 # there is for its own AWS credentials (trust-root.tf): the GitHub
 # App (ADR-0001) already has Administration/Contents access to this repo
 # independent of anything Terraform has created, so the normal plan-gated
-# CI pipeline (ADR-0003) can safely apply changes here too. The repo
+# CI pipeline (ADR-0002) can safely apply changes here too. The repo
 # already existed, so this is adopted via imports.tf rather than created
-# fresh -- see ADR-0023.
+# fresh -- see ADR-0005.
 module "infra_terraform" {
   source = "./modules/github-repository"
 
@@ -29,6 +29,22 @@ module "infra_terraform" {
 
   # profile terraform_iac: 0 reviews because solo-maintained today; set
   # required_approving_review_count when a second reviewer is added.
+
+  # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
+  # trust root; the apply ARN lives in the production environment's own
+  # variables, which this repo does not manage yet.
+  environments = {
+    production = {}
+  }
+  actions_variables = {
+    AWS_REGION                    = "us-east-1"
+    TF_AWS_PLAN_ROLE_ARN          = module.infra_terraform_roles.plan_role_arn
+    TF_GITHUB_APP_CLIENT_ID       = "Iv23lir23rtj92hugF9J"
+    TF_GITHUB_APP_ID              = "4336284"
+    TF_GITHUB_APP_INSTALLATION_ID = "147527608"
+    TF_GITHUB_PLAN_APP_CLIENT_ID  = "Iv23liQjKwysEd7F3qNI"
+    TF_STATE_BUCKET               = aws_s3_bucket.terraform_state.id
+  }
 }
 
 module "servicenow_sdk_for_go" {
@@ -80,6 +96,10 @@ module "tplink_omada_sdk_for_go" {
   enable_pages = false
   # (no-op comment: forces a fresh CI plan against current state, since
   # main's terraform-apply.yml run for #64 failed partway through)
+
+  environments = {
+    github-pages = { deployment_branches = { patterns = ["main"] } }
+  }
 }
 
 module "terraform_provider_omada" {
@@ -89,6 +109,11 @@ module "terraform_provider_omada" {
   description = "Terraform provider for the TP-Link Omada Controller API, built on tplink-omada-sdk-for-go." # TODO: confirm/edit description
   visibility  = "public"
   topics      = ["terraform-provider", "omada", "tplink", "go", "golang"]
+
+  # dependabot-merge.yml runs `gh pr merge --auto --squash` (#71).
+  policy = {
+    allow_auto_merge = true
+  }
 
   gitignore_template = "Go"
   license_template   = "mit" # TODO: confirm license choice
@@ -102,6 +127,11 @@ module "pkg_linux" {
   profile     = "adopted_legacy"
   visibility  = "public"
   topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
+
+  environments = {
+    github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
+    production   = {}
+  }
 }
 
 module "secret_lifecycle_orchestrator" {
@@ -131,6 +161,15 @@ module "devcontainer_features" {
   description = "Centralized Dev Container features shared across NerdIT-Tech repositories."
   visibility  = "public"
   topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
+
+  environments = {
+    factory-agent   = {}
+    factory-publish = {}
+  }
+  actions_variables = {
+    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
+    RELEASER_APP_ID  = "4823850"
+  }
 }
 
 module "software_factory" {
@@ -142,6 +181,14 @@ module "software_factory" {
   topics      = ["infrastructure", "software-factory"]
   policy = {
     auto_init = false # History arrives by push, so no initial commit.
+  }
+
+  environments = {
+    factory-agent   = {}
+    factory-publish = {}
+  }
+  actions_variables = {
+    FACTORY_APP_SLUG = "michaeldcanady-sandcastle-bot"
   }
 }
 
@@ -161,8 +208,8 @@ module "gitops" {
     delete_branch_on_merge = true
   }
 
-  # AWS plan/apply role pair (ADR-0042). The OIDC provider and state bucket
-  # live in trust-root.tf (same state, ADR-0026).
+  # AWS plan/apply role pair (ADR-0005). The OIDC provider and state bucket
+  # live in trust-root.tf (same state, ADR-0003).
   ci = {
     github_owner      = var.github_owner
     oidc_provider_arn = aws_iam_openid_connect_provider.github_actions.arn
@@ -177,18 +224,18 @@ module "gitops" {
       # gitops's terraform-pr.yml plan job declares `environment: homelab`
       # to reach Proxmox connection secrets/vars scoped to that environment,
       # and its apply job is gated by that same homelab environment -- see
-      # ADR-0018.
+      # ADR-0004.
       plan_environment  = "homelab"
       apply_environment = "homelab"
     }
   }
-}
 
-# Role pair moved from ci-roles.tf's module.ci_roles (ADR-0042): same
-# resources, new address, so the plan must show no create/destroy.
-moved {
-  from = module.ci_roles["gitops"]
-  to   = module.gitops.module.ci[0]
+  # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` below.
+  # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
+  # plain variable and belongs in a secret (ADR-0005).
+  environments = {
+    homelab = {}
+  }
 }
 
 module "homeassistant_iac" {

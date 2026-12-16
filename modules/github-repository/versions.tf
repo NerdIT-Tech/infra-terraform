@@ -6,7 +6,7 @@ terraform {
       source  = "integrations/github"
       version = "~> 6.0"
     }
-    # Only used when var.ci is set (calls modules/aws/tf-iams, ADR-0042).
+    # Only used when var.ci is set (calls modules/aws/tf-iams, ADR-0005).
     aws = {
       source  = "hashicorp/aws"
       version = "~> 6.56"

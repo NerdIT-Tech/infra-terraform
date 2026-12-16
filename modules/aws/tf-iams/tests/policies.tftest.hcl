@@ -3,7 +3,7 @@
 # known at plan time and can be compared exactly.
 #
 # The infra_terraform_* fixtures were rendered from the hand-rolled policy
-# documents that trust-root.tf contained before ADR-0027, so the first
+# documents that trust-root.tf contained before it used this module, so the first
 # run below proves the module reproduces infra-terraform's own role pair
 # byte-for-byte (no IAM change on migration).
 
@@ -123,7 +123,7 @@ run "role_and_policy_names_are_unchanged" {
   }
   assert {
     condition     = [for s in jsondecode(aws_iam_role_policy.state_access["plan"].policy).Statement : s.Sid] == ["StateBucketList", "StateObjectRead", "StateLockFile", "PlanLockFile", "PlanLockExistenceCheck"] && [for s in jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement : s.Sid] == ["StateBucketList", "StateObjectReadWrite", "StateLockFile", "PlanLockFile", "PlanLockExistenceCheck"]
-    error_message = "State-access statement sids and order must be preserved (plan-lock statements appended, ADR-0035)."
+    error_message = "State-access statement sids and order must be preserved (plan-lock statements appended, ADR-0010)."
   }
 }
 
@@ -139,11 +139,11 @@ run "plan_lock_object_is_granted_to_both_roles_per_state_key" {
 
   assert {
     condition     = toset([for s in jsondecode(aws_iam_role_policy.state_access["plan"].policy).Statement : s if s.Sid == "PlanLockFile"][0].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
-    error_message = "Plan role must reach each state key's .planlock object (ADR-0035)."
+    error_message = "Plan role must reach each state key's .planlock object (ADR-0010)."
   }
   assert {
     condition     = toset([for s in jsondecode(aws_iam_role_policy.state_access["apply"].policy).Statement : s if s.Sid == "PlanLockFile"][0].Resource) == toset(["arn:aws:s3:::state-bucket/a/terraform.tfstate.planlock", "arn:aws:s3:::state-bucket/b/terraform.tfstate.planlock"])
-    error_message = "Apply role must reach each state key's .planlock object to release it (ADR-0035)."
+    error_message = "Apply role must reach each state key's .planlock object to release it (ADR-0010)."
   }
 }
 
@@ -162,7 +162,7 @@ run "plan_lock_existence_check_is_if_exists_on_exactly_the_state_and_planlock_pr
       for r in ["plan", "apply"] :
       [for s in jsondecode(aws_iam_role_policy.state_access[r].policy).Statement : s if s.Sid == "PlanLockExistenceCheck"][0].Condition.StringEqualsIfExists["s3:prefix"] == ["a/terraform.tfstate", "a/terraform.tfstate.planlock"]
     ])
-    error_message = "ListBucket for the plan-lock existence check must be IfExists on exactly the state and planlock keys (ADR-0035)."
+    error_message = "ListBucket for the plan-lock existence check must be IfExists on exactly the state and planlock keys (ADR-0010)."
   }
 }
 

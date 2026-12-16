@@ -16,3 +16,6 @@ terraform.rc
 *.local.*
 .env
 *.pem
+# Claude Code worktrees
+.claude/worktrees/
+__pycache__/

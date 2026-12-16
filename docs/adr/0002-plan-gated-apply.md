@@ -1,0 +1,63 @@
+# ADR-0002: Every apply runs a reviewed, frozen plan behind an approval gate
+
+**Status:** Accepted
+
+## Decision
+
+- `terraform-apply.yml` applies only a saved `tfplan` file, never a plan
+  recomputed at apply time. The `apply` job runs under the `production`
+  environment, which needs a reviewer's approval.
+- On a merged PR, the `plan` job reuses that PR's reviewed `tfplan` artifact
+  (found by `resolve-pr`). A direct push or `workflow_dispatch` has no PR and
+  plans fresh. A stale saved plan fails the apply; it is never silently
+  replanned.
+- `terraform-pr.yml` runs on **every** PR, so the required `Plan` check
+  always reports. Its jobs skip the Terraform steps when
+  `.github/terraform-changed-filter.yml` finds no Terraform change. A
+  Terraform-changing PR plans only while it holds the plan lock (ADR-0010).
+- That filter must cover every path in `terraform-apply.yml`'s
+  `on.push.paths`, so every PR that triggers an apply was planned.
+- Concurrency: applies share group `terraform-apply` and are never
+  cancelled. PR plans use `terraform-plan-<ref>` and cancel stale runs.
+  Drift uses `terraform-drift`. Apply waits up to 5 minutes for the S3 lock.
+
+## Why
+
+PR review approves code, not plan output. The gate forces someone to read the
+exact plan that will run against production, and reusing the PR's plan closes
+the gap between what was reviewed and what is applied.
+
+## Rejected alternatives
+
+- **Re-plan after approval or after merge:** the applied plan could differ
+  from the reviewed one.
+- **Fall back to a fresh plan when the saved one is stale:** hides the change
+  that made it stale.
+- **Path-filter the PR workflow:** a required check that doesn't run blocks
+  the merge forever.
+- **One concurrency group for everything:** a push cancels a running apply.
+
+## Tripwires
+
+- Don't remove the `tfplan` upload in `terraform-pr.yml`. Merges would
+  silently fall back to fresh plans.
+- The `main` ruleset requires branches to be up to date before merging,
+  which keeps reused PR plans from going stale. The module sets this only
+  when a profile lists required checks, so a profile without any loses it.
+- A stale-plan apply failure is fixed with a `workflow_dispatch` of
+  `terraform-apply.yml`.
+- Adding an apply path without covering it in the filter fails the
+  `terraform-paths` check (`.github/scripts/check-terraform-paths.py`).
+- Don't add another workflow to the `terraform-apply` concurrency group: it
+  can replace a pending apply.
+- `terraform-release-lock` deletes the lock whoever owns it. A cancelled PR
+  plan can therefore remove a running apply's lock. The fix belongs in
+  `NerdIT-Tech/.github`.
+- The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
+  successful apply and kept when the apply fails.
+- Required check names are tested against job names
+  (`check-required-checks.py`). Renaming a job updates both. A job that
+  calls a reusable workflow reports as `<caller job> / <called job>`, so the
+  profile requires `Lint PR title / Lint PR title`. The called job's name
+  lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
+  pinned SHA and the profile in the same PR.

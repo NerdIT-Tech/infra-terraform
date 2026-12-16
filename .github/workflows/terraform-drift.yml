@@ -1,0 +1,97 @@
+name: Terraform drift
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+# Own group: sharing the apply group would let a drift run replace a queued
+# apply (ADR-0002).
+concurrency:
+  group: terraform-drift
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.10.5"
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  drift:
+    name: Drift
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      GITHUB_APP_ID: ${{ vars.TF_GITHUB_APP_ID }}
+      GITHUB_APP_INSTALLATION_ID: ${{ vars.TF_GITHUB_APP_INSTALLATION_ID }}
+      GITHUB_APP_PEM_FILE: ${{ secrets.TF_GITHUB_APP_PEM }}
+      TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Read-only plan role: cannot write state (ADR-0003). The GitHub App
+      # credentials are the same ones terraform-pr.yml's plan job uses.
+      - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
+        with:
+          terraform-version: ${{ env.TF_VERSION }}
+          role-to-assume: ${{ vars.TF_AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+
+      # -detailed-exitcode: 0 clean, 1 error, 2 drift. Never fail this step on
+      # 1 or 2: the issue step below reports both, so a broken plan is not
+      # silent.
+      - name: Plan
+        id: plan
+        timeout-minutes: 10
+        run: |
+          set +e
+          terraform plan -input=false -lock-timeout=5m -detailed-exitcode -no-color > plan.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
+        if: ${{ always() }}
+        with:
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Secret names
+        id: secrets
+        continue-on-error: true
+        run: .github/scripts/check-secret-names.sh "${{ github.repository_owner }}" | tee secrets.txt
+
+      - name: Open, update or close the drift issue
+        env:
+          PLAN_CODE: ${{ steps.plan.outputs.code }}
+          SECRETS_OUTCOME: ${{ steps.secrets.outcome }}
+        run: |
+          title="Drift: live GitHub state differs from Terraform"
+          number="$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
+
+          if [ "$PLAN_CODE" = "0" ] && [ "$SECRETS_OUTCOME" = "success" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "Drift resolved: the scheduled plan is clean. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            fi
+            exit 0
+          fi
+
+          {
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            if [ "$PLAN_CODE" != "0" ]; then
+              [ "$PLAN_CODE" = "1" ] && echo && echo "The plan itself failed (exit 1), so drift could not be assessed."
+              echo; echo "### Terraform plan"; echo '```'; tail -c 30000 plan.txt; echo '```'
+            fi
+            if [ "$SECRETS_OUTCOME" != "success" ]; then
+              echo; echo "### Secret names"; echo '```'; cat secrets.txt; echo '```'
+            fi
+          } > body.md
+
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi
