@@ -61,8 +61,8 @@ and visible. The frozen-plan gate (ADR-0002) stays the safety net.
 - `terraform-plan-command.yml` decides whether a PR is Terraform-changing by
   piping the PR's file list into `.github/scripts/terraform_changed.py`. It
   reads the filter and the script from a sparse checkout of the default
-  branch, so a PR can't change the answer for itself. The `terraform-paths`
-  check tests that the workflow still calls the script.
+  branch, so a PR can't change the answer for itself. The `guards`
+  workflow tests that the workflow still calls the script.
 - `issue_comment` workflows run `main`'s copy of the file. Never give
   `terraform-plan-command.yml` a PR-code checkout: it has the `main` OIDC
   subject and a write-scoped token. Its only checkout is the default

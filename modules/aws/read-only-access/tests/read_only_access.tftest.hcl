@@ -71,16 +71,138 @@ run "destroying_the_role_detaches_its_policies" {
   }
 }
 
-run "managed_arns_are_exactly_the_user_and_role" {
+run "user_and_role_arns_are_built_from_the_inputs" {
   command = plan
 
   assert {
-    condition     = output.managed_arns == ["arn:aws:iam::123456789012:user/operator", "arn:aws:iam::123456789012:role/read-only"]
-    error_message = "managed_arns must hold exactly the operator user's ARN, then the read-only role's ARN."
+    condition     = output.user_arn == "arn:aws:iam::123456789012:user/operator" && output.role_arn == "arn:aws:iam::123456789012:role/read-only"
+    error_message = "user_arn and role_arn must be built from account_id and the user and role names."
+  }
+}
+
+# The fixtures were rendered from the grant documents that trust-root.tf
+# contained before this module built them, with the same account ID and
+# names. Matching them proves the move changed no IAM policy, so trust-root.tf
+# needs no hand-apply for it.
+run "manager_grant_matches_the_legacy_trust_root_grants" {
+  command = plan
+
+  assert {
+    condition     = jsondecode(output.manager_grant.apply) == jsondecode(file("${path.module}/tests/fixtures/manager_grant_apply.json"))
+    error_message = "manager_grant.apply must equal the legacy apply_manages_read_only_access document."
   }
   assert {
-    condition     = output.user_arn == "arn:aws:iam::123456789012:user/operator" && output.role_arn == "arn:aws:iam::123456789012:role/read-only"
-    error_message = "user_arn and role_arn must be the ARNs in managed_arns."
+    condition     = jsondecode(output.manager_grant.plan) == jsondecode(file("${path.module}/tests/fixtures/manager_grant_plan.json"))
+    error_message = "manager_grant.plan must equal the legacy plan_reads_read_only_access document."
+  }
+}
+
+# The runs below pin ADR-0011's security invariants one by one, so a reviewer
+# sees which one an edit to the fixtures above would break.
+
+run "manager_grant_allows_only_the_exact_user_and_role_arns" {
+  command = plan
+
+  variables {
+    operator_user_name = "alice"
+    role_name          = "inspect"
+  }
+
+  assert {
+    condition = alltrue([
+      for doc in values(output.manager_grant) : alltrue([
+        for s in jsondecode(doc).Statement : s.Effect != "Allow" || alltrue([
+          for r in flatten([s.Resource]) : contains(["arn:aws:iam::123456789012:user/alice", "arn:aws:iam::123456789012:role/inspect"], r)
+        ])
+      ])
+    ])
+    error_message = "Every Allow in manager_grant must name only the operator user's or the role's exact ARN, never a glob, and must follow the names the module is given."
+  }
+}
+
+run "manager_grant_never_allows_an_inline_role_policy" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for doc in values(output.manager_grant) : alltrue([
+        for s in jsondecode(doc).Statement : s.Effect != "Allow" || !contains(flatten([s.Action]), "iam:PutRolePolicy")
+      ])
+    ])
+    error_message = "manager_grant must not allow iam:PutRolePolicy: an inline policy could widen the role past ReadOnlyAccess."
+  }
+}
+
+run "manager_grant_attaches_only_read_only_access" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(output.manager_grant.apply).Statement :
+      try(s.Condition.ArnEquals["iam:PolicyARN"], null) == "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      if s.Effect == "Allow" && length(setintersection(flatten([s.Action]), ["iam:AttachRolePolicy", "iam:DetachRolePolicy"])) > 0
+    ])
+    error_message = "Every Allow of iam:AttachRolePolicy or iam:DetachRolePolicy must carry an ArnEquals iam:PolicyARN condition on ReadOnlyAccess."
+  }
+  assert {
+    condition = one([
+      for s in jsondecode(output.manager_grant.apply).Statement : s
+      if s.Sid == "DenyAttachOtherThanReadOnlyAccess"
+      ]) == {
+      Sid       = "DenyAttachOtherThanReadOnlyAccess"
+      Effect    = "Deny"
+      Action    = "iam:AttachRolePolicy"
+      Resource  = "arn:aws:iam::123456789012:role/read-only"
+      Condition = { ArnNotEquals = { "iam:PolicyARN" = "arn:aws:iam::aws:policy/ReadOnlyAccess" } }
+    }
+    error_message = "manager_grant.apply must explicitly deny attaching any policy other than ReadOnlyAccess to the role."
+  }
+}
+
+run "manager_grant_denies_operator_user_credentials" {
+  command = plan
+
+  assert {
+    condition = one([
+      for s in jsondecode(output.manager_grant.apply).Statement : s
+      if s.Sid == "DenyOperatorUserCredentials"
+      ]) == {
+      Sid      = "DenyOperatorUserCredentials"
+      Effect   = "Deny"
+      Action   = ["iam:UpdateLoginProfile", "iam:EnableMFADevice", "iam:CreateLoginProfile", "iam:CreateAccessKey"]
+      Resource = "arn:aws:iam::123456789012:user/operator"
+    }
+    error_message = "manager_grant.apply must deny creating a login profile, an access key, or an MFA device for the operator user."
+  }
+}
+
+run "manager_grant_denies_groups_and_mfa_devices" {
+  command = plan
+
+  assert {
+    condition = one([
+      for s in jsondecode(output.manager_grant.apply).Statement : s
+      if s.Sid == "DenyOperatorUserGroupsAndMfaDevices"
+      ]) == {
+      Sid      = "DenyOperatorUserGroupsAndMfaDevices"
+      Effect   = "Deny"
+      Action   = ["iam:CreateVirtualMFADevice", "iam:AddUserToGroup"]
+      Resource = ["arn:aws:iam::123456789012:mfa/*", "arn:aws:iam::123456789012:group/*"]
+    }
+    error_message = "manager_grant.apply must deny adding to any group and creating any virtual MFA device: IAM authorizes both against the group or device, not the user."
+  }
+}
+
+run "manager_grant_plan_is_read_only" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(output.manager_grant.plan).Statement : s.Effect == "Allow" && alltrue([
+        for a in flatten([s.Action]) : startswith(a, "iam:Get") || startswith(a, "iam:List")
+      ])
+    ])
+    error_message = "manager_grant.plan must allow only iam:Get* and iam:List* actions."
   }
 }
 

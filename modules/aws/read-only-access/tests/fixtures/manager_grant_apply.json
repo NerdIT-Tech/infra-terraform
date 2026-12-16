@@ -1,0 +1,87 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageOperatorUser",
+      "Effect": "Allow",
+      "Action": [
+        "iam:UntagUser",
+        "iam:TagUser",
+        "iam:PutUserPolicy",
+        "iam:ListGroupsForUser",
+        "iam:GetUserPolicy",
+        "iam:GetUser",
+        "iam:DeleteUserPolicy",
+        "iam:DeleteUser",
+        "iam:CreateUser"
+      ],
+      "Resource": "arn:aws:iam::123456789012:user/operator"
+    },
+    {
+      "Sid": "ManageReadOnlyRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:UntagRole",
+        "iam:TagRole",
+        "iam:ListRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:GetRole",
+        "iam:DeleteRole",
+        "iam:CreateRole"
+      ],
+      "Resource": "arn:aws:iam::123456789012:role/read-only"
+    },
+    {
+      "Sid": "AttachOnlyReadOnlyAccess",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DetachRolePolicy",
+        "iam:AttachRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::123456789012:role/read-only",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        }
+      }
+    },
+    {
+      "Sid": "DenyAttachOtherThanReadOnlyAccess",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "arn:aws:iam::123456789012:role/read-only",
+      "Condition": {
+        "ArnNotEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOperatorUserCredentials",
+      "Effect": "Deny",
+      "Action": [
+        "iam:UpdateLoginProfile",
+        "iam:EnableMFADevice",
+        "iam:CreateLoginProfile",
+        "iam:CreateAccessKey"
+      ],
+      "Resource": "arn:aws:iam::123456789012:user/operator"
+    },
+    {
+      "Sid": "DenyOperatorUserGroupsAndMfaDevices",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateVirtualMFADevice",
+        "iam:AddUserToGroup"
+      ],
+      "Resource": [
+        "arn:aws:iam::123456789012:mfa/*",
+        "arn:aws:iam::123456789012:group/*"
+      ]
+    }
+  ]
+}

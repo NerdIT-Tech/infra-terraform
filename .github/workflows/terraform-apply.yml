@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Must stay covered by .github/terraform-changed-filter.yml (ADR-0002);
-    # the terraform-paths workflow fails the PR otherwise.
+    # the guards workflow fails the PR otherwise.
     paths:
       - "**.tf"
       - ".terraform.lock.hcl"

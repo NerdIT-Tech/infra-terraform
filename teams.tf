@@ -15,30 +15,12 @@ resource "github_team_membership" "engineering" {
   role     = "member"
 }
 
-locals {
-  # Every repository module in repositories.tf. Add a new repo here too.
-  engineering_repositories = toset([
-    module.infra_terraform.name,
-    module.servicenow_sdk_for_go.name,
-    module.dot_github.name,
-    module.tplink_omada_sdk_for_go.name,
-    module.terraform_provider_omada.name,
-    module.pkg_linux.name,
-    module.secret_lifecycle_orchestrator.name,
-    module.infra_runners.name,
-    module.devcontainer_features.name,
-    module.software_factory.name,
-    module.gitops.name,
-    module.homeassistant_iac.name,
-    module.ai_tools.name,
-    module.adr.name,
-  ])
-}
-
+# One grant per entry in local.repositories (repositories.tf), so a new
+# repository gets the grant without another edit here.
 resource "github_team_repository" "engineering" {
-  for_each = local.engineering_repositories
+  for_each = module.repository
 
   team_id    = github_team.engineering.id
-  repository = each.key
+  repository = each.value.name
   permission = "push"
 }

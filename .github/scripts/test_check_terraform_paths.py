@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Table-style tests for check-terraform-paths.py. Run: python3 .github/scripts/test_check_terraform_paths.py"""
 import importlib.util
-import pathlib
 import io
+import pathlib
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -16,7 +17,7 @@ spec.loader.exec_module(chk)
 ROOT = here.parent.parent
 # The real predicate, not a copy: these cases break when the filter changes
 # in a way that would change which apply paths it covers.
-PREDICATE = chk.terraform_changed.load_patterns(ROOT / chk.DEFAULT_FILTER)
+PREDICATE = chk.repo_contract.filter_patterns(ROOT / chk.DEFAULT_FILTER)
 
 # (apply paths, expected uncovered)
 SUBSET_CASES = [
@@ -30,28 +31,43 @@ SUBSET_CASES = [
 ]
 
 
-class Tests(unittest.TestCase):
+def run_main(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = chk.main(argv)
+    return code, out.getvalue() + err.getvalue()
+
+
+class Rules(unittest.TestCase):
     def test_subset(self):
         for apply_paths, want in SUBSET_CASES:
             with self.subTest(apply=apply_paths):
                 self.assertEqual(chk.uncovered(apply_paths, PREDICATE), want)
 
-    def test_repo_files_parse_and_pass(self):
-        apply_ = chk.parse_apply_paths((ROOT / chk.DEFAULT_APPLY).read_text())
-        self.assertTrue(PREDICATE and apply_)
-        self.assertEqual(chk.uncovered(apply_, PREDICATE), [])
+    def test_apply_paths_reads_push_paths_only(self):
+        model = {"on": {"push": {"branches": ["main"], "paths": ["a.tf"]},
+                        "pull_request": {"paths": ["b.tf"]}}, "jobs": {}}
+        self.assertEqual(chk.apply_paths(model), ["a.tf"])
+        self.assertEqual(chk.apply_paths({"on": {"workflow_dispatch": {}}, "jobs": {}}), [])
 
-    def test_parse_apply_paths_ignores_other_keys(self):
-        text = "on:\n  push:\n    branches: [main]\n    paths:\n      - \"a.tf\"\n      - b # c\n  workflow_dispatch: {}\n"
-        self.assertEqual(chk.parse_apply_paths(text), ["a.tf", "b"])
 
-    def test_main_exit_codes(self):
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self._main_exit_codes()
+class Main(unittest.TestCase):
+    def test_repo_files_pass(self):
+        self.assertEqual(run_main([str(ROOT / chk.DEFAULT_FILTER), str(ROOT / chk.DEFAULT_APPLY)])[0], 0)
 
-    def _main_exit_codes(self):
-        self.assertEqual(chk.main([str(ROOT / chk.DEFAULT_FILTER), str(ROOT / chk.DEFAULT_APPLY)]), 0)
-        self.assertEqual(chk.main([str(here / "missing.yml"), str(ROOT / chk.DEFAULT_APPLY)]), 2)
+    def test_uncovered_path_exits_1(self):
+        text = (ROOT / chk.DEFAULT_APPLY).read_text().replace(
+            '      - ".terraform.lock.hcl"\n', '      - ".terraform.lock.hcl"\n      - "scripts/x.sh"\n')
+        with tempfile.NamedTemporaryFile("w", suffix=".yml") as f:
+            f.write(text)
+            f.flush()
+            code, out = run_main([str(ROOT / chk.DEFAULT_FILTER), f.name])
+        self.assertEqual(code, 1)
+        self.assertIn("scripts/x.sh", out)
+
+    def test_unparsable_exits_2(self):
+        self.assertEqual(run_main([str(here / "missing.yml"), str(ROOT / chk.DEFAULT_APPLY)])[0], 2)
+        self.assertEqual(run_main([str(ROOT / chk.DEFAULT_FILTER), str(here / "missing.yml")])[0], 2)
 
 
 if __name__ == "__main__":

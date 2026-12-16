@@ -7,8 +7,9 @@ imports this module or runs it as a script:
 
 - terraform-plan-command.yml pipes a PR's changed files into it to decide
   whether `/plan` may take the plan lock (ADR-0010).
-- check-terraform-paths.py uses it to check that terraform-apply.yml's push
-  paths stay inside the predicate.
+- repo_contract.py, the model the guard scripts read, gets the filter's
+  patterns from it. check-terraform-paths.py uses those and matches() to
+  check that terraform-apply.yml's push paths stay inside the predicate.
 
 The glob model follows picomatch with `dot: true`, which is what
 dorny/paths-filter uses, for a small syntax subset: literal characters, `*`
