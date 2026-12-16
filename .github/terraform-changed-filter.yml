@@ -13,8 +13,8 @@
 #
 # terraform-apply.yml's `on.push.paths` can't read this file, so every entry
 # there must be matched by a pattern here: ADR-0002's superset rule,
-# enforced by .github/scripts/check-terraform-paths.py (run by the
-# terraform-paths workflow).
+# enforced by .github/scripts/check-terraform-paths.py (run by the guards
+# workflow).
 terraform:
   - "**.tf"
   - ".terraform.lock.hcl"

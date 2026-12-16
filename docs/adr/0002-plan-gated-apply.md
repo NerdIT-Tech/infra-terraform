@@ -47,11 +47,11 @@ the gap between what was reviewed and what is applied.
 - A stale-plan apply failure is fixed with a `workflow_dispatch` of
   `terraform-apply.yml`.
 - Adding an apply path without covering it in the filter fails the
-  `terraform-paths` check (`.github/scripts/check-terraform-paths.py`).
+  `guards` workflow (`.github/scripts/check-terraform-paths.py`).
 - `.github/scripts/terraform_changed.py` is the only reader of the filter
   besides `dorny/paths-filter`, and models its glob matching. A pattern
-  that uses syntax the script doesn't model fails the `terraform-paths`
-  check, so extend the script first.
+  that uses syntax the script doesn't model fails the `guards` workflow,
+  so extend the script first.
 - Don't add another workflow to the `terraform-apply` concurrency group: it
   can replace a pending apply.
 - `terraform-release-lock` deletes the lock whoever owns it. A cancelled PR
@@ -60,8 +60,9 @@ the gap between what was reviewed and what is applied.
 - The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
   successful apply and kept when the apply fails.
 - Required check names are tested against job names
-  (`check-required-checks.py`). Renaming a job updates both. A job that
-  calls a reusable workflow reports as `<caller job> / <called job>`, so the
-  profile requires `Lint PR title / Lint PR title`. The called job's name
+  (`check-required-checks.py`, in the `guards` workflow). Renaming a job
+  updates both. A job that calls a reusable workflow reports as
+  `<caller job> / <called job>`, so the profile requires
+  `Lint PR title / Lint PR title`. The called job's name
   lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
   pinned SHA and the profile in the same PR.

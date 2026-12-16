@@ -1,0 +1,62 @@
+name: Guards
+
+# Offline checks that the repo's files agree with each other. Each guard is
+# a rule over the model in .github/scripts/repo_contract.py:
+# - check-oidc-trust-contract.py: infra-terraform's own role-pair trust
+#   (trust-root.tf plus the tf-iams defaults) matches terraform-apply.yml
+#   (ADR-0004).
+# - check-required-checks.py: every required status check in a repository
+#   profile is a job name in a pull_request workflow (ADR-0002).
+# - check-terraform-paths.py: terraform-apply.yml's push paths are inside
+#   the Terraform-changed filter (ADR-0002).
+# The unit tests also cover check-no-destroy.py, the repository-destroy gate
+# that terraform-pr.yml and terraform-apply.yml run on every plan (ADR-0006),
+# and that terraform-plan-command.yml evaluates the filter through
+# terraform_changed.py (ADR-0010).
+#
+# No job here is a required status check, so the path filter is safe: a PR
+# that touches none of these files doesn't need the run.
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/**"
+      - ".github/terraform-changed-filter.yml"
+      - "trust-root.tf"
+      - "modules/aws/tf-iams/**"
+      - "modules/github-repository/**"
+
+concurrency:
+  group: guards-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  guards:
+    name: Check repo contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
+      # Each guard runs even when an earlier step fails, so one run reports
+      # every broken contract.
+      - name: Check OIDC trust matches workflows
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check-oidc-trust-contract.py
+
+      - name: Check required checks match workflow jobs
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check-required-checks.py
+
+      - name: Check apply paths are covered by the PR predicate
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check-terraform-paths.py
