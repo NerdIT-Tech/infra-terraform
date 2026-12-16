@@ -19,6 +19,14 @@ output "apply_role_name" {
 }
 
 output "role_name_globs" {
-  description = "IAM role-name globs matching every role this module's naming convention produces, plan first then apply (\"*-plan\", \"*-apply\"). Callers build \"arn:aws:iam::<account>:role/<glob>\" from these instead of restating the convention. Depends only on the module's constants, never on a resource, so it can feed back into extra_*_policies without a cycle."
-  value       = [for kind in ["plan", "apply"] : "*-${local.roles[kind].role_suffix}"]
+  description = "IAM role-name globs matching every role this module's naming convention produces, plan first then apply (\"*-plan\", \"*-apply\"). manager_grant scopes its Allow statements to these. Depends only on the module's constants, never on a resource."
+  value       = local.role_name_globs
+}
+
+output "manager_grant" {
+  description = "Inline policy documents that let a role pair manage every OTHER role pair this module builds, in the same account: `plan` reads them and `apply` creates, changes, and deletes them. `apply` carries the DenySelfModification statement, so the pair that holds the grant can never change its own roles (ADR-0004). Attach it only to the pair that applies the config holding the others, through extra_plan_policies and extra_apply_policies. Built from inputs only, so it's known at plan time and can feed back into this module without a cycle."
+  value = {
+    plan  = data.aws_iam_policy_document.manager_grant_plan.json
+    apply = data.aws_iam_policy_document.manager_grant_apply.json
+  }
 }

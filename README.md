@@ -108,8 +108,10 @@ for why, and for the one exception (`infra-terraform`'s own role pair,
 still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
 role pairs — scoped to role names matching `*-plan`/`*-apply`, with an
-explicit `Deny` (in `trust-root.tf`) preventing it from ever
+explicit `Deny` preventing it from ever
 touching its own `infra-terraform-plan`/`infra-terraform-apply` roles.
+`modules/aws/tf-iams` builds that grant (`manager_grant`), and
+`trust-root.tf` attaches it, so changing it still needs a hand-apply.
 
 ### Changing the state backend
 
@@ -229,8 +231,9 @@ through a PR here. Terraform never holds the user's password or MFA device
 
 Set it up once, in this order:
 
-1. If nobody has applied them yet, apply CI's read-only access grants in
-   `trust-root.tf` by hand (added in
+1. If nobody has applied them yet, apply CI's read-only access grants by
+   hand. `modules/aws/read-only-access` builds them, and `trust-root.tf`
+   attaches them to CI's roles (added in
    [#208](https://github.com/NerdIT-Tech/infra-terraform/pull/208); see
    [Changing the state backend](#changing-the-state-backend)). You do this
    once. CI's apply role can't create the user and role until those grants
@@ -251,9 +254,14 @@ To remove the operator user and the read-only role, follow these steps:
 1. Sign in to the AWS console as root. In
    **IAM → Users → operator → Security credentials**, delete the console
    password, and deactivate and delete the MFA device.
-2. Open a PR that removes `module "read_only_access"` from `human-access.tf`
-   and the `read_only_access` output from `outputs.tf`. CI's plan shows the
-   user, its policy, the role, and the attachment being deleted.
+2. Open a PR that removes `module "read_only_access"` from `human-access.tf`,
+   the `read_only_access` output from `outputs.tf`, and the two
+   `module.read_only_access.manager_grant` entries from `trust-root.tf`. CI's
+   plan shows the user, its policy, the role, the attachment, and CI's two
+   grant policies being deleted.
+3. After the PR merges, CI's apply can delete the user and role, but it fails
+   with `AccessDenied` on its own grant policies. Finish by applying by hand
+   (see [Changing the state backend](#changing-the-state-backend)).
 
 The root step comes first because CI's apply role is denied every credential
 action, and IAM refuses to delete a user that still has a password or MFA
@@ -293,7 +301,7 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     the job ([ADR-0004](docs/adr/0004-ci-role-trust.md)) that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
-    with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
+    with an explicit `Deny` (`DenySelfModification`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - A successful apply releases the merged PR's plan lock. A
     `workflow_dispatch` apply releases it whoever holds it
