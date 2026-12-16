@@ -40,6 +40,8 @@ plan job the apply environment would give it the apply role's subject.
   config must change in the same PR.
   `.github/scripts/check-oidc-trust-contract.py` checks infra-terraform's
   own roles against its workflows. Other repos' roles aren't checked.
+  infra-terraform's own trust change still needs a hand-apply of
+  `trust-root.tf` (ADR-0003).
 - Any new OIDC trust policy in this org needs the `@*` wildcards.
 - `DenySelfModification` is a security invariant. Keep it whenever the
   apply role's IAM policy changes.

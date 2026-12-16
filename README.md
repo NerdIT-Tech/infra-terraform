@@ -97,7 +97,7 @@ same shape as this repo's own wiring below, just for the other repo.
 
 This is a normal reviewed PR through this repo's own plan-gated pipeline
 ([ADR-0002](docs/adr/0002-plan-gated-apply.md)), not a hand-run
-hand-run apply — see [ADR-0004](docs/adr/0004-ci-role-trust.md)
+apply — see [ADR-0004](docs/adr/0004-ci-role-trust.md)
 for why, and for the one exception (`infra-terraform`'s own role pair,
 still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'

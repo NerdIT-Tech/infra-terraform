@@ -40,6 +40,9 @@ the gap between what was reviewed and what is applied.
 
 - Don't remove the `tfplan` upload in `terraform-pr.yml`. Merges would
   silently fall back to fresh plans.
+- The `main` ruleset requires branches to be up to date before merging,
+  which keeps reused PR plans from going stale. The module sets this only
+  when a profile lists required checks, so a profile without any loses it.
 - A stale-plan apply failure is fixed with a `workflow_dispatch` of
   `terraform-apply.yml`.
 - Adding an apply path without covering it in the filter fails the
