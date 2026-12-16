@@ -1,14 +1,34 @@
 # Architecture Decision Records
 
-Each file here records one deliberate architectural or process trade-off in
-this repo: what was decided, what alternatives were rejected, and what it
-obligates future changes to respect. This is the authoritative home for
-"why" in this repo — `README.md` covers "what" and "how to run it."
+Each file here records a decision that a future change could break without
+knowing about it. `README.md` covers "what" and "how to run it."
 
-Start a new ADR from `template.md` when a real trade-off gets decided (not
-for routine bug fixes or anything already fully explained by a commit
-message). Prefer a new ADR that supersedes/amends an old one over editing
-history — see ADR-0004 for an example of amending ADR-0003.
+## When to write one
+
+Write an ADR only when all three are true:
+
+1. **Hard to reverse:** changing your mind later costs real work or risk.
+2. **Surprising without context:** a reader of the code would ask "why this
+   way?"
+3. **A real trade-off:** there were genuine alternatives, and one was picked
+   for specific reasons.
+
+If any one is missing, don't write an ADR. Put the reason in a comment next
+to the code it explains, or leave it to the commit message and PR.
+
+## How to keep them
+
+- Start from [`template.md`](template.md) and keep the file under about 60
+  lines.
+- Edit an ADR in place when its decision changes, so each file always states
+  what is true now. Git holds the history; don't write amendment ADRs or
+  "superseded by" chains.
+- Delete an ADR when its decision no longer applies, and fix the code comments
+  that cite it.
+- One ADR per topic. If a new decision belongs to an existing topic, add it
+  there.
+
+## Index
 
 | # | Title | Status |
 |---|-------|--------|

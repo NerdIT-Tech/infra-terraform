@@ -1,28 +1,31 @@
-# ADR-NNNN: <short title, phrased as the decision itself>
+# ADR-NNNN: <the decision, stated as a short title>
 
-**Status:** Proposed | Accepted | Superseded by ADR-NNNN | Deprecated
-**Date:** YYYY-MM-DD
-
-## Context
-
-What situation forced a choice here? What would have happened by default
-(no explicit decision), and why wasn't that good enough. Keep this to the
-facts that were true at the time — don't editorialize yet.
+**Status:** Proposed | Accepted
 
 ## Decision
 
-What was actually chosen, stated plainly enough that someone could act on
-it without reading the rest of the ADR.
+What is true now, as imperative rules someone can act on without reading
+further. "X MUST ...", "Never ...".
 
-## Alternatives considered
+## Why
 
-The other options that were on the table and why each was rejected. If
-there was only one realistic option, say so — but usually there were at
-least two.
+One to three sentences: the constraint or incident that forces this.
 
-## Consequences
+## Rejected alternatives
 
-What this decision costs, what it makes easier, and what it obligates
-future changes to respect. Include the "if you're touching X, know that Y"
-tripwires a future contributor (or Claude) would otherwise have to
-rediscover the hard way.
+One line each, only for options that were genuinely on the table. Delete this
+section if there were none.
+
+- **<option>:** why not.
+
+## Tripwires
+
+"If you touch X, know Y": what a future change would break without this
+record. Name the files, and the CI check that enforces the rule if one does.
+
+- ...
+
+<!--
+Keep the whole file under about 60 lines. Edit it in place when the decision
+changes; git holds the history. Delete it when it stops being true.
+-->
