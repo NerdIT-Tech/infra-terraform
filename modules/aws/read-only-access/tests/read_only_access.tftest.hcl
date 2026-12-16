@@ -62,6 +62,15 @@ run "role_only_managed_policy_is_read_only_access" {
   }
 }
 
+run "destroying_the_role_detaches_its_policies" {
+  command = plan
+
+  assert {
+    condition     = aws_iam_role.read_only.force_detach_policies == true
+    error_message = "The role must set force_detach_policies. The exclusive attachment's destroy is a no-op, so without it DeleteRole fails while ReadOnlyAccess is attached."
+  }
+}
+
 run "managed_arns_are_exactly_the_user_and_role" {
   command = plan
 
