@@ -40,8 +40,8 @@ plan job the apply environment would give it the apply role's subject.
   apply role's. Check both trust policies first.
 - If a workflow's environment name or plan trigger branches change, the role
   config must change in the same PR.
-  `.github/scripts/check-oidc-trust-contract.py` checks infra-terraform's
-  own roles against its workflows. Other repos' roles aren't checked.
+  `.github/scripts/check-oidc-trust-contract.py`, in the `guards`
+  workflow, checks infra-terraform's own roles against its workflows. Other repos' roles aren't checked.
   infra-terraform's own trust change still needs a hand-apply of
   `trust-root.tf` (ADR-0003).
 - Any new OIDC trust policy in this org needs the `@*` wildcards.

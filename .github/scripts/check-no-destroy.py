@@ -62,7 +62,11 @@ def main(argv=None):
     ap.add_argument("--label", default=DEFAULT_LABEL)
     args = ap.parse_args(argv)
 
-    raw = sys.stdin.read() if args.plan == "-" else open(args.plan).read()
+    if args.plan == "-":
+        raw = sys.stdin.read()
+    else:
+        with open(args.plan) as f:
+            raw = f.read()
     plan = json.loads(raw)
 
     labels = set()

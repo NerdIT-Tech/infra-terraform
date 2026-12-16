@@ -318,6 +318,16 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
     ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
+- **`guards.yml`** — on PRs that touch the files they read, runs the
+  `.github/scripts` unit tests and the guard scripts. The guards check that
+  the repo's files agree with each other: infra-terraform's own role trust
+  matches `terraform-apply.yml`
+  ([ADR-0004](docs/adr/0004-ci-role-trust.md)), required status checks
+  match workflow job names, and apply paths stay inside the
+  Terraform-changed filter ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
+  Each guard reads the files through one model,
+  `.github/scripts/repo_contract.py`. Its job isn't a required check, so
+  the path filter can't leave a PR unmergeable.
 - **`conventional-commits.yml`** — lints the PR title (only) against
   [Conventional Commits](https://www.conventionalcommits.org/)
   ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
