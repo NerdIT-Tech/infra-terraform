@@ -44,11 +44,15 @@ and visible. The frozen-plan gate (ADR-0002) stays the safety net.
 - Every file in the filter must also trigger `terraform-apply.yml`, because an
   apply is what releases a merged PR's lock. That's why `.tflint.hcl` is an
   apply path.
-- `terraform-plan-command.yml` copies the filter as a `grep`;
-  `check-terraform-paths.py` doesn't cover it, so change both together.
+- `terraform-plan-command.yml` decides whether a PR is Terraform-changing by
+  piping the PR's file list into `.github/scripts/terraform_changed.py`. It
+  reads the filter and the script from a sparse checkout of the default
+  branch, so a PR can't change the answer for itself. The `terraform-paths`
+  check tests that the workflow still calls the script.
 - `issue_comment` workflows run `main`'s copy of the file. Never give
   `terraform-plan-command.yml` a PR-code checkout: it has the `main` OIDC
-  subject and a write-scoped token.
+  subject and a write-scoped token. Its only checkout is the default
+  branch, limited to those two files, without persisted credentials.
 - A lock outlives its PR when the PR drops its Terraform changes before
   merging, or its pending apply is replaced in the `terraform-apply` group.
   Use `/unlock`, or delete `<state key>.planlock` by hand.
