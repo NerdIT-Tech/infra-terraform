@@ -12,6 +12,9 @@
 #   - infra-terraform's OWN plan/apply role pair (module.infra_terraform_roles)
 #     and the cross-role policies attached to it, including the
 #     DenySelfModification guard
+#   - the grants that let CI manage the operator user and read-only role
+#     (ADR-0011). The user and role themselves are CI-applied, outside this
+#     file.
 #
 # Why it is hand-applied: if CI could apply these, a merged PR could rewrite
 # the roles, trust policies and bucket policy that bound CI itself (ADR-0003,
@@ -145,9 +148,11 @@ module "infra_terraform_roles" {
   extra_plan_policies = {
     "read-other-repo-ci-roles" = data.aws_iam_policy_document.plan_reads_other_repo_roles.json
     "read-state-backend"       = data.aws_iam_policy_document.plan_reads_state_backend.json
+    "read-read-only-access"    = data.aws_iam_policy_document.plan_reads_read_only_access.json
   }
   extra_apply_policies = {
     "manage-other-repo-ci-roles" = data.aws_iam_policy_document.apply_manages_other_repo_roles.json
+    "manage-read-only-access"    = data.aws_iam_policy_document.apply_manages_read_only_access.json
   }
 }
 
@@ -277,5 +282,161 @@ data "aws_iam_policy_document" "plan_reads_state_backend" {
       "iam:ListOpenIDConnectProviderTags",
     ]
     resources = [aws_iam_openid_connect_provider.github_actions.arn]
+  }
+}
+
+# --- Human read-only access: lets this repo's CI create and maintain the
+# operator user and the read-only role from modules/aws/read-only-access
+# (ADR-0011). The module call lives outside this file, so CI applies it; only
+# these grants are hand-applied.
+
+locals {
+  # The operator user and read-only role names, defined once. The
+  # read-only-access module call uses them too. Neither may end in "-plan" or
+  # "-apply", or the per-repo CI role grants above would cover it.
+  read_only_access_operator_user_name = "operator"
+  read_only_access_role_name          = "read-only"
+
+  # The module isn't called from this file, so these restate its managed_arns
+  # format (no IAM path). A precondition on output "read_only_access" in
+  # outputs.tf asserts the two lists match.
+  read_only_access_user_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.read_only_access_operator_user_name}"
+  read_only_access_role_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.read_only_access_role_name}"
+
+  read_only_access_policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+# Every Allow names an exact ARN, never a glob, so a merged PR can't use this
+# grant to create or change any other IAM user or role (ADR-0011). The action
+# lists are what the AWS provider calls to create, refresh, update, and
+# destroy aws_iam_user, aws_iam_user_policy, aws_iam_role, and
+# aws_iam_role_policy_attachments_exclusive.
+data "aws_iam_policy_document" "apply_manages_read_only_access" {
+  statement {
+    sid    = "ManageOperatorUser"
+    effect = "Allow"
+    actions = [
+      "iam:CreateUser",
+      "iam:GetUser",
+      "iam:DeleteUser",
+      "iam:TagUser",
+      "iam:UntagUser",
+      "iam:ListGroupsForUser",
+      "iam:PutUserPolicy",
+      "iam:GetUserPolicy",
+      "iam:DeleteUserPolicy",
+    ]
+    resources = [local.read_only_access_user_arn]
+  }
+
+  # No iam:PutRolePolicy: the module gives the role no inline policy, and one
+  # would be a way to widen the role past ReadOnlyAccess. No
+  # iam:DeleteRolePolicy either: force_detach_policies calls it only for each
+  # inline policy ListRolePolicies returns, and the role has none.
+  statement {
+    sid    = "ManageReadOnlyRole"
+    effect = "Allow"
+    actions = [
+      "iam:CreateRole",
+      "iam:GetRole",
+      "iam:UpdateRole",
+      "iam:DeleteRole",
+      "iam:TagRole",
+      "iam:UntagRole",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+    ]
+    resources = [local.read_only_access_role_arn]
+  }
+
+  statement {
+    sid    = "AttachOnlyReadOnlyAccess"
+    effect = "Allow"
+    actions = [
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy",
+    ]
+    resources = [local.read_only_access_role_arn]
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = [local.read_only_access_policy_arn]
+    }
+  }
+
+  # The condition above already limits this grant. This Deny keeps the role
+  # read-only even if a later, broader Allow lets the apply role attach
+  # policies: an explicit Deny always wins (ADR-0011).
+  statement {
+    sid       = "DenyAttachOtherThanReadOnlyAccess"
+    effect    = "Deny"
+    actions   = ["iam:AttachRolePolicy"]
+    resources = [local.read_only_access_role_arn]
+    condition {
+      test     = "ArnNotEquals"
+      variable = "iam:PolicyARN"
+      values   = [local.read_only_access_policy_arn]
+    }
+  }
+
+  # A console password, access key, or MFA device made by Terraform would put
+  # a secret in state and plan output. You create the password and MFA device
+  # by hand as root instead (ADR-0011).
+  statement {
+    sid    = "DenyOperatorUserCredentials"
+    effect = "Deny"
+    actions = [
+      "iam:CreateLoginProfile",
+      "iam:UpdateLoginProfile",
+      "iam:CreateAccessKey",
+      "iam:EnableMFADevice",
+    ]
+    resources = [local.read_only_access_user_arn]
+  }
+
+  # IAM authorizes these two actions against the MFA device or group, not the
+  # user, so a Deny on the user's ARN wouldn't match them. They're denied on
+  # every MFA device and group instead: CI manages neither. A group would let
+  # a merged PR give the operator user permissions past assuming the role, and
+  # a virtual MFA device's seed would land in state.
+  statement {
+    sid    = "DenyOperatorUserGroupsAndMfaDevices"
+    effect = "Deny"
+    actions = [
+      "iam:AddUserToGroup",
+      "iam:CreateVirtualMFADevice",
+    ]
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:group/*",
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:mfa/*",
+    ]
+  }
+}
+
+# The plan role refreshes the same user and role on every plan, so it needs
+# the read-only half of the grant above, on the same exact ARNs.
+data "aws_iam_policy_document" "plan_reads_read_only_access" {
+  statement {
+    sid    = "ReadOperatorUser"
+    effect = "Allow"
+    actions = [
+      "iam:GetUser",
+      "iam:GetUserPolicy",
+    ]
+    resources = [local.read_only_access_user_arn]
+  }
+  statement {
+    sid    = "ReadReadOnlyRole"
+    effect = "Allow"
+    actions = [
+      "iam:GetRole",
+      "iam:ListRolePolicies",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+    ]
+    resources = [local.read_only_access_role_arn]
   }
 }
