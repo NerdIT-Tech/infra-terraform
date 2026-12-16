@@ -15,7 +15,7 @@ every skill runs them from the repo root.
 | [`commit`](commit/SKILL.md) | Turn staged work into atomic, well-formed commits | Commit SHAs |
 | [`sync-branch`](sync-branch/SKILL.md) | Bring a branch up to date with its base | Update type applied |
 | [`create-worktree`](create-worktree/SKILL.md) | Create a worktree on a new or existing branch | Worktree path |
-| [`add-repository`](add-repository/SKILL.md) | Add a repository module to `repositories.tf` | Validated `.tf` change |
+| [`add-repository`](add-repository/SKILL.md) | Add a repository entry to `repositories.tf` | Validated `.tf` change |
 | [`google-tech-writing`](google-tech-writing/SKILL.md) | Style rules for all prose; reference, not a step | None |
 
 ## The ship pipeline
