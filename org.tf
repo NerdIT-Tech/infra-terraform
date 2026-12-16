@@ -3,7 +3,7 @@
 #
 # Least privilege for the daily account (ADR-0049): michaeldcanady-admin is the
 # break-glass org owner and is not used day to day. Every member gets push
-# access to every repo through default_repository_permission = "write", which
+# access to every repo through default_repository_permission = "read", which
 # never shows a repo's Settings tab. Escalate by a plan-gated PR that raises a
 # membership's role, and revert it after.
 #
@@ -20,7 +20,7 @@ resource "github_organization_settings" "this" {
   billing_email = "nerdit.tech@gmail.com"
   name          = "NerdIT.Tech"
 
-  default_repository_permission = "write"
+  default_repository_permission = "read"
 
   members_can_create_repositories          = true
   members_can_create_public_repositories   = true
