@@ -71,3 +71,16 @@ resource "github_membership" "break_glass" {
     prevent_destroy = true
   }
 }
+
+# Break-glass org owner (ADR-0049). Used only when the daily account needs
+# owner rights and the pipeline cannot grant them, for example a broken CI.
+# Creating this sends an owner invitation; it must be accepted before the
+# daily account is demoted, so the org always has an accepted owner.
+resource "github_membership" "break_glass" {
+  username = "michaeldcanady-admin"
+  role     = "admin"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
