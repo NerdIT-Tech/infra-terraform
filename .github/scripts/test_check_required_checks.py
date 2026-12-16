@@ -1,88 +1,88 @@
 #!/usr/bin/env python3
 """Table-style tests for check-required-checks.py. Run: python3 .github/scripts/test_check_required_checks.py"""
 import importlib.util
+import io
 import pathlib
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 here = pathlib.Path(__file__).parent
+sys.path.insert(0, str(here))
 spec = importlib.util.spec_from_file_location("chk", here / "check-required-checks.py")
 chk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(chk)
 
-PR_WF = """name: X
-on:
-  pull_request:
-jobs:
-  validate:
-    name: Format, validate
-    runs-on: ubuntu-latest
-  plan:
-    name: "Plan"
-    runs-on: ubuntu-latest
-  unnamed:
-    runs-on: ubuntu-latest
-"""
-PUSH_WF = """name: Y
-on:
-  push:
-    branches: [main]
-jobs:
-  plan:
-    name: Plan
-    runs-on: ubuntu-latest
-"""
-TARGET_WF = """name: Z
-on:
-  pull_request_target:
-    types: [opened]
-jobs:
-  lint-pr-title:
-    name: Lint PR title
-    uses: o/r/.github/workflows/w.yml@abc
-"""
-TF = '''
-standard = { required_status_checks = [] }
-iac = {
-  required_status_checks          = ["Plan", "Lint PR title"]
-}
-'''
+ROOT = here.parent.parent
 
 
-class Tests(unittest.TestCase):
-    def test_parse_required(self):
-        self.assertEqual(chk.parse_required_checks(TF), ["Plan", "Lint PR title"])
+def job(job_id, name=None, uses=None):
+    return {"id": job_id, "name": name, "check_name": name or job_id, "environment": None, "uses": uses}
 
-    def test_job_names(self):
-        self.assertEqual(chk.parse_job_names(PR_WF), ["Format, validate", "Plan", "unnamed"])
 
-    def test_ok(self):
-        self.assertEqual(
-            chk.missing_checks(["Plan", "Lint PR title / Lint PR title"], [PR_WF, TARGET_WF]), [])
+def wf(events, *jobs):
+    """A workflow model, as repo_contract.workflow returns it."""
+    return {"path": "w.yml", "name": "W", "on": {e: {} for e in events},
+            "jobs": {j["id"]: j for j in jobs}}
 
-    def test_reusable_caller_name_alone_fails(self):
-        # GitHub reports a reusable-workflow job as "<caller> / <called job>",
-        # never as the caller's bare name (the "Expected" check that never ran).
-        self.assertEqual(chk.missing_checks(["Lint PR title"], [TARGET_WF]), ["Lint PR title"])
 
-    def test_reusable_wrong_caller_prefix_fails(self):
-        self.assertEqual(
-            chk.missing_checks(["Conventional Commits / Lint PR title"], [TARGET_WF]),
-            ["Conventional Commits / Lint PR title"])
+PR_WF = wf(["pull_request"], job("validate", "Format, validate"), job("plan", "Plan"), job("unnamed"))
+PUSH_WF = wf(["push"], job("plan", "Plan"))
+TARGET_WF = wf(["pull_request_target"], job("lint-pr-title", "Lint PR title", uses="o/r/.github/workflows/w.yml@abc"))
+RENAMED_WF = wf(["pull_request"], job("plan", "Terraform plan"))
 
-    def test_reusable_job_names(self):
-        self.assertEqual(chk.parse_job_names(TARGET_WF), ["Lint PR title / *"])
+# (case, required checks, workflow models, expected missing)
+CASES = [
+    ("all reported", ["Plan", "Lint PR title / Lint PR title"], [PR_WF, TARGET_WF], []),
+    # GitHub reports a reusable-workflow job as "<caller> / <called job>",
+    # never as the caller's bare name (the "Expected" check that never ran).
+    ("reusable caller name alone", ["Lint PR title"], [TARGET_WF], ["Lint PR title"]),
+    ("reusable wrong caller prefix", ["Conventional Commits / Lint PR title"], [TARGET_WF],
+     ["Conventional Commits / Lint PR title"]),
+    ("reusable prefix with nothing after", ["Lint PR title / "], [TARGET_WF], ["Lint PR title / "]),
+    ("job id counts when unnamed", ["unnamed"], [PR_WF], []),
+    ("renamed job", ["Plan"], [RENAMED_WF], ["Plan"]),
+    ("push-only workflow does not count", ["Plan"], [PUSH_WF], ["Plan"]),
+    ("missing workflow", ["Lint PR title"], [PR_WF], ["Lint PR title"]),
+    ("duplicates reported once", ["X", "X"], [PR_WF], ["X"]),
+]
 
-    def test_job_id_counts_when_unnamed(self):
-        self.assertEqual(chk.missing_checks(["unnamed"], [PR_WF]), [])
 
-    def test_renamed_job_fails(self):
-        self.assertEqual(chk.missing_checks(["Plan"], [PR_WF.replace('"Plan"', "Terraform plan")]), ["Plan"])
+def run_main(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = chk.main(argv)
+    return code, out.getvalue() + err.getvalue()
 
-    def test_push_only_workflow_does_not_count(self):
-        self.assertEqual(chk.missing_checks(["Plan"], [PUSH_WF]), ["Plan"])
 
-    def test_missing_workflow_fails(self):
-        self.assertEqual(chk.missing_checks(["Lint PR title"], [PR_WF]), ["Lint PR title"])
+class Rules(unittest.TestCase):
+    def test_table(self):
+        for name, required, models, want in CASES:
+            with self.subTest(name):
+                self.assertEqual(chk.missing_checks(required, {str(i): m for i, m in enumerate(models)}), want)
+
+    def test_reported_checks(self):
+        self.assertEqual(chk.reported_checks({"a": PR_WF, "b": TARGET_WF, "c": PUSH_WF}),
+                         {"Format, validate", "Plan", "unnamed", "Lint PR title / *"})
+
+
+class Main(unittest.TestCase):
+    def test_repo_files_pass(self):
+        workflows = sorted(str(p) for p in (ROOT / ".github/workflows").glob("*.yml"))
+        self.assertEqual(run_main([str(ROOT / chk.DEFAULT_MAIN), *workflows])[0], 0)
+
+    def test_unreported_check_exits_1(self):
+        with tempfile.TemporaryDirectory() as d:
+            tf = pathlib.Path(d, "main.tf")
+            tf.write_text('locals {\n  p = { x = { required_status_checks = ["Nope"] } }\n}\n')
+            code, out = run_main([str(tf), str(ROOT / ".github/workflows/terraform-pr.yml")])
+        self.assertEqual(code, 1)
+        self.assertIn("::error::", out)
+
+    def test_unparsable_exits_2(self):
+        self.assertEqual(run_main([str(here / "missing.tf")])[0], 2)
+        self.assertEqual(run_main([str(ROOT / chk.DEFAULT_MAIN), str(here / "missing.yml")])[0], 2)
 
 
 if __name__ == "__main__":
