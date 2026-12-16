@@ -1,9 +1,9 @@
 # Organization-level managed objects (ADR-0045): org settings and memberships.
-# No teams until a second person joins.
+# Teams are in teams.tf (ADR-0049).
 #
 # Least privilege for the daily account (ADR-0049): michaeldcanady-admin is the
 # break-glass org owner and is not used day to day. Members get read through
-# default_repository_permission. Escalate by a plan-gated PR that raises a
+# default_repository_permission, and push through the engineering team. Escalate by a plan-gated PR that raises a
 # membership's role, and revert it after.
 #
 # Hand-managed exceptions, kept out of Terraform on purpose:
