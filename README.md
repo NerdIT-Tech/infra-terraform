@@ -24,8 +24,9 @@ teams/permissions/etc. as they're added later.
 - `human-access.tf` — calls `modules/aws/read-only-access`. CI applies it, so
   it stays out of `trust-root.tf`. See
   [Signing in to AWS read-only](#signing-in-to-aws-read-only).
-- `repositories.tf` — one `module` block per repository this org manages,
-  including `infra-terraform` itself
+- `repositories.tf` — the repository list, `local.repositories`: one entry
+  per repository this org manages, including `infra-terraform` itself, and
+  one `module "repository"` call over it
   ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 - CI role pairs — a repo's AWS plan/apply IAM roles come from the optional
   `ci` argument on its `modules/github-repository` call (see
@@ -47,20 +48,28 @@ teams/permissions/etc. as they're added later.
 
 ### Adding a repository
 
-Copy the `module "servicenow_sdk_for_go"` block in `repositories.tf`, give it
-a new module name and `name`, and adjust the other arguments. See
-`modules/github-repository/variables.tf` for everything that's configurable
-(visibility, topics, merge settings, branch protection, etc). Pick a
+Copy the `"servicenow-sdk-for-go"` entry in `local.repositories`
+(`repositories.tf`), change its key to the new repository's name, and adjust
+the other arguments. The key is the repository name. See
+`modules/github-repository/variables.tf` for everything that's configurable,
+such as visibility, topics, merge settings, and branch protection. Pick a
 `profile` (`standard` when omitted, `adopted_legacy`, `terraform_iac`) and
 state only what differs from it
 ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
-Add the new module's `name` output to `local.engineering_repositories` in
-`teams.tf` too, so the engineering team gets push access
-([ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)).
 
-Elsewhere in the root config, refer to a repo as `module.<name>.name`, never
-as a string: a typo then fails the plan instead of naming a repo that doesn't
-exist.
+That one entry is the whole change. The engineering team's push access
+(`teams.tf`, [ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)) and
+the `ci_role_arns` output follow the list on their own. If the repository
+already exists on GitHub, also add an import block to `imports.tf` that
+targets `module.repository["<name>"].github_repository.this`.
+
+Don't rename an entry's key without a `moved` block: the key is the state
+address, so a rename plans a destroy, and the destroy gate fails the plan
+([ADR-0006](docs/adr/0006-repository-destroy-gate.md)).
+
+Elsewhere in the root config, refer to a repo as
+`module.repository["<name>"].name`, never as a string: a typo then fails the
+plan instead of naming a repo that doesn't exist.
 
 ### App installation access
 
@@ -73,8 +82,8 @@ it was never called, so it was deleted.
 
 Only relevant for a repo that runs its *own* Terraform against this org's
 shared state bucket (today: `gitops`) — not every repo managed above needs
-this. Set the module's `ci` argument in `repositories.tf` (see gitops's
-block): `github_owner = var.github_owner`, `oidc_provider_arn`,
+this. Set `ci` in the repo's entry in `repositories.tf` (see gitops's
+entry): `github_owner = var.github_owner`, `oidc_provider_arn`,
 `state_bucket_arn` (as gitops does, from `trust-root.tf`), and a `config`
 with its `state_keys` and, optionally, the settings below; never set `repo_name`,
 the module supplies it from its own name
@@ -95,8 +104,8 @@ the module supplies it from its own name
   specific workflow file names (e.g. `"terraform-pr.yml"`), matched against
   the OIDC `job_workflow_ref` claim.
 
-Also add `<repo> = module.<repo>.ci_role_arns` to the `ci_role_arns` output in
-`outputs.tf`. Merge that PR, then read the new role's ARNs from that output
+The `ci_role_arns` output in `outputs.tf` picks up the repo on its own. Merge
+that PR, then read the new role's ARNs from that output
 (e.g. `ci_role_arns["<repo>"].plan`/`.apply`) and set them as *that* repo's
 own `TF_AWS_PLAN_ROLE_ARN`/`TF_AWS_APPLY_ROLE_ARN` Actions variables —
 same shape as this repo's own wiring below, just for the other repo.
@@ -373,7 +382,7 @@ In the repo's **Settings**:
 Everything else — branch protection requiring the `Plan` and `Lint PR
 title` status checks, "Require branches to be up to date before merging",
 and the squash-only merge-method toggles — is itself Terraform-managed via
-`repositories.tf`'s `module "infra_terraform"` block, the same as every
+the `"infra-terraform"` entry in `repositories.tf`, the same as every
 other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 It takes effect on this repo's own first `terraform apply`, not a manual
 Settings step.

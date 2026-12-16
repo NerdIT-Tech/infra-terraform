@@ -1,7 +1,19 @@
 output "ci_role_arns" {
-  description = "Plan (read-only) and apply (read-write) AWS IAM role ARNs per repo whose module sets `ci` (repositories.tf), e.g. ci_role_arns[\"gitops\"].plan / .apply. Add a repo here when it gains `ci`. Set as that repo's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN Actions variables."
+  description = "Plan (read-only) and apply (read-write) AWS IAM role ARNs for each repository whose entry in local.repositories (repositories.tf) sets `ci`, keyed by repository name: ci_role_arns[\"gitops\"].plan / .apply. Set them as that repository's own TF_AWS_PLAN_ROLE_ARN/TF_AWS_APPLY_ROLE_ARN Actions variables."
   value = {
-    gitops = module.gitops.ci_role_arns
+    for name, repository in module.repository : name => repository.ci_role_arns
+    if repository.ci_role_arns != null
+  }
+
+  # module "repository" (repositories.tf) reads each argument with lookup(),
+  # so a misspelled one would quietly fall back to the module default. This
+  # fails the plan instead.
+  precondition {
+    condition = alltrue([
+      for name, repository in local.repositories :
+      length(setsubtract(keys(repository), local.repository_arguments)) == 0
+    ])
+    error_message = "Every entry in local.repositories (repositories.tf) may set only the arguments in local.repository_arguments. Unknown: ${jsonencode({ for name, repository in local.repositories : name => setsubtract(keys(repository), local.repository_arguments) if length(setsubtract(keys(repository), local.repository_arguments)) > 0 })}."
   }
 }
 

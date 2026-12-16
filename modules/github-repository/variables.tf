@@ -1,3 +1,7 @@
+# Every variable with a non-null default is `nullable = false`, so passing
+# null means "use the default". The root's module "repository"
+# (repositories.tf) passes null for each argument a repository entry omits.
+
 variable "profile" {
   description = <<-EOT
     Repository shape. Sets the policy defaults; any attribute set in `policy`
@@ -12,6 +16,7 @@ variable "profile" {
   EOT
   type        = string
   default     = "standard"
+  nullable    = false
 
   validation {
     condition     = contains(["standard", "adopted_legacy", "terraform_iac"], var.profile)
@@ -28,6 +33,7 @@ variable "description" {
   description = "Repository description."
   type        = string
   default     = ""
+  nullable    = false
 }
 
 variable "visibility" {
@@ -50,18 +56,21 @@ variable "topics" {
   description = "List of topics to apply to the repository."
   type        = list(string)
   default     = []
+  nullable    = false
 }
 
 variable "has_issues" {
   description = "Enable GitHub Issues for the repository."
   type        = bool
   default     = true
+  nullable    = false
 }
 
 variable "enable_pages" {
   description = "Enable GitHub Pages, built from a GitHub Actions workflow (not the legacy branch-based build)."
   type        = bool
   default     = false
+  nullable    = false
 }
 
 variable "gitignore_template" {
@@ -80,30 +89,35 @@ variable "vulnerability_alerts" {
   description = "Enable Dependabot vulnerability alerts."
   type        = bool
   default     = true
+  nullable    = false
 }
 
 variable "default_branch" {
   description = "Name of the default branch, used as the ruleset's name (the ruleset targets ~DEFAULT_BRANCH)."
   type        = string
   default     = "main"
+  nullable    = false
 }
 
 variable "require_code_owner_reviews" {
   description = "Require review from a code owner before a PR can be merged."
   type        = bool
   default     = false
+  nullable    = false
 }
 
 variable "enforce_admins" {
   description = "Enforce branch protection rules on repository administrators."
   type        = bool
   default     = false
+  nullable    = false
 }
 
 variable "require_signed_commits" {
   description = "Require commits pushed to the default branch to be signed."
   type        = bool
   default     = true
+  nullable    = false
 }
 
 variable "policy" {
@@ -140,7 +154,8 @@ variable "policy" {
     required_approving_review_count = optional(number)
     required_status_checks          = optional(list(string))
   })
-  default = {}
+  default  = {}
+  nullable = false
 
   validation {
     condition     = var.policy.required_approving_review_count == null ? true : var.policy.required_approving_review_count >= 0 && var.policy.required_approving_review_count <= 6 && var.policy.required_approving_review_count == floor(var.policy.required_approving_review_count)
@@ -198,7 +213,8 @@ variable "environments" {
       patterns           = optional(list(string), [])
     }))
   }))
-  default = {}
+  default  = {}
+  nullable = false
 
   validation {
     condition     = alltrue([for name, e in var.environments : trimspace(name) != "" && e.wait_timer >= 0 && e.wait_timer <= 43200])
@@ -228,6 +244,7 @@ variable "actions_variables" {
   EOT
   type        = map(string)
   default     = {}
+  nullable    = false
 
   validation {
     condition     = alltrue([for k in keys(var.actions_variables) : can(regex("^[A-Za-z_][A-Za-z0-9_]*$", k)) && !startswith(upper(k), "GITHUB_")])
