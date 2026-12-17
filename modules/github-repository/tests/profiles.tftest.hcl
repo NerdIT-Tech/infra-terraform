@@ -214,6 +214,22 @@ run "template_requires_auto_init" {
 
 # The `name` output is what other root files reference instead of repeating
 # the repository name as a string, so a typo fails the plan.
+# GitHub stores no actor_id for OrganizationAdmin, so the provider reads it
+# back as 0. A different value here shows a change on every plan.
+run "org_admin_bypass_actor_id_matches_what_github_returns" {
+  command = plan
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.default[0].bypass_actors) == 1 &&
+      github_repository_ruleset.default[0].bypass_actors[0].actor_type == "OrganizationAdmin" &&
+      github_repository_ruleset.default[0].bypass_actors[0].actor_id == 0 &&
+      github_repository_ruleset.default[0].bypass_actors[0].bypass_mode == "always"
+    )
+    error_message = "the OrganizationAdmin bypass actor must use actor_id 0, or every plan shows a change"
+  }
+}
+
 run "name_output_matches_input" {
   command = plan
 

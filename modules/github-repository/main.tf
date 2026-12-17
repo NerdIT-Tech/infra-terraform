@@ -147,7 +147,10 @@ resource "github_repository_ruleset" "default" {
     for_each = var.enforce_admins ? [] : [1]
 
     content {
-      actor_id    = 1 # organization admin role
+      # GitHub ignores actor_id for OrganizationAdmin and stores none, which
+      # the provider reads back as 0. Any other value shows a change on every
+      # plan.
+      actor_id    = 0
       actor_type  = "OrganizationAdmin"
       bypass_mode = "always"
     }
