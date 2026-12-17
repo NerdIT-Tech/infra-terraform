@@ -16,7 +16,9 @@
   `.github/terraform-changed-filter.yml` finds no Terraform change. A
   Terraform-changing PR plans only while it holds the plan lock (ADR-0010).
 - That filter must cover every path in `terraform-apply.yml`'s
-  `on.push.paths`, so every PR that triggers an apply was planned.
+  `on.push.paths`, so every PR that triggers an apply was planned. Both list
+  `.terraform-version` and `.github/actions/terraform-job/**`, because they
+  change how every plan and apply runs (ADR-0007).
 - Concurrency: applies share group `terraform-apply` and are never
   cancelled. PR plans use `terraform-plan-<ref>` and cancel stale runs.
   Drift uses `terraform-drift`. Apply waits up to 5 minutes for the S3 lock.
@@ -47,7 +49,11 @@ the gap between what was reviewed and what is applied.
 - A stale-plan apply failure is fixed with a `workflow_dispatch` of
   `terraform-apply.yml`.
 - Adding an apply path without covering it in the filter fails the
-  `terraform-paths` check (`.github/scripts/check-terraform-paths.py`).
+  `guards` workflow (`.github/scripts/check-terraform-paths.py`).
+- `.github/scripts/terraform_changed.py` is the only reader of the filter
+  besides `dorny/paths-filter`, and models its glob matching. A pattern
+  that uses syntax the script doesn't model fails the `guards` workflow,
+  so extend the script first.
 - Don't add another workflow to the `terraform-apply` concurrency group: it
   can replace a pending apply.
 - `terraform-release-lock` deletes the lock whoever owns it. A cancelled PR
@@ -56,8 +62,12 @@ the gap between what was reviewed and what is applied.
 - The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
   successful apply and kept when the apply fails.
 - Required check names are tested against job names
-  (`check-required-checks.py`). Renaming a job updates both. A job that
-  calls a reusable workflow reports as `<caller job> / <called job>`, so the
-  profile requires `Lint PR title / Lint PR title`. The called job's name
+  (`check-required-checks.py`, in the `guards` workflow). Renaming a job
+  updates both. A job that calls a reusable workflow reports as
+  `<caller job> / <called job>`, so the profile requires
+  `Lint PR title / Lint PR title`. The called job's name
   lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
   pinned SHA and the profile in the same PR.
+- `guards.yml` runs on every PR because its `Check repo contract` job is a
+  required check on infra-terraform. Don't give it a path filter: a
+  required check that never starts blocks the merge.

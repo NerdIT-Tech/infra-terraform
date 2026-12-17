@@ -1,5 +1,7 @@
 terraform {
   # >= 1.10 for the S3 backend's native `use_lockfile` locking (ADR-0003).
+  # CI installs the exact version in .terraform-version, which must satisfy
+  # this constraint.
   required_version = "~> 1.10"
 
   required_providers {

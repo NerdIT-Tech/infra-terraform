@@ -1,0 +1,88 @@
+name: Terraform job setup
+description: >-
+  Sets up a job that runs Terraform against this repo's state: installs the
+  Terraform version in .terraform-version, exports the GitHub App
+  credentials and TF_VAR_state_bucket_name for later steps, assumes the plan
+  or apply AWS role, and runs `terraform init` against the S3 backend through
+  NerdIT-Tech/.github's terraform-init-s3. Run it after actions/checkout.
+  Local, not upstream, because it wires this repo's own variables and
+  secret (ADR-0007).
+
+inputs:
+  role:
+    description: >-
+      `plan` assumes TF_AWS_PLAN_ROLE_ARN, which can't write state. `apply`
+      assumes TF_AWS_APPLY_ROLE_ARN, which can (ADR-0003).
+    required: true
+  vars:
+    # No expression syntax in descriptions: the runner evaluates it while it
+    # loads the action, where `vars` doesn't exist (test_local_actions.py).
+    description: >-
+      The caller's `vars` context, serialized with the toJSON function. A
+      composite action can't read `vars` itself.
+    required: true
+  github-app-pem:
+    description: >-
+      `secrets.TF_GITHUB_APP_PEM`. A composite action can't read `secrets`
+      itself.
+    required: true
+
+outputs:
+  terraform-version:
+    description: The Terraform version read from .terraform-version.
+    value: ${{ steps.setup.outputs.terraform-version }}
+
+runs:
+  using: composite
+  steps:
+    # Every value goes through env, never inline ${{ }}, so no value is
+    # spliced into the script. The PEM goes to $GITHUB_ENV only, never to
+    # stdout; Actions masks it in logs because it comes from a secret.
+    - id: setup
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+        PLAN_ROLE_ARN: ${{ fromJSON(inputs.vars).TF_AWS_PLAN_ROLE_ARN }}
+        APPLY_ROLE_ARN: ${{ fromJSON(inputs.vars).TF_AWS_APPLY_ROLE_ARN }}
+        APP_ID: ${{ fromJSON(inputs.vars).TF_GITHUB_APP_ID }}
+        APP_INSTALLATION_ID: ${{ fromJSON(inputs.vars).TF_GITHUB_APP_INSTALLATION_ID }}
+        APP_PEM: ${{ inputs.github-app-pem }}
+        # trust-root.tf (ADR-0003) names the state bucket from this. It has
+        # no default because the bucket is account-specific.
+        STATE_BUCKET: ${{ fromJSON(inputs.vars).TF_STATE_BUCKET }}
+      run: |
+        set -euo pipefail
+        case "$ROLE" in
+          plan) role_arn="$PLAN_ROLE_ARN" ;;
+          apply) role_arn="$APPLY_ROLE_ARN" ;;
+          *) echo "::error::role must be plan or apply, not '$ROLE'."; exit 1 ;;
+        esac
+
+        version="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/.terraform-version")"
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error file=.terraform-version::Expected an exact Terraform version such as 1.10.5, not '$version'."
+          exit 1
+        fi
+
+        # Heredoc syntax with a random delimiter, so no value can end the
+        # entry early or inject another variable.
+        delim="EOF_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+        put() { printf '%s<<%s\n%s\n%s\n' "$1" "$delim" "$2" "$delim"; }
+        {
+          put GITHUB_APP_ID "$APP_ID"
+          put GITHUB_APP_INSTALLATION_ID "$APP_INSTALLATION_ID"
+          put GITHUB_APP_PEM_FILE "$APP_PEM"
+          put TF_VAR_state_bucket_name "$STATE_BUCKET"
+        } >> "$GITHUB_ENV"
+
+        {
+          echo "terraform-version=$version"
+          echo "role-arn=$role_arn"
+        } >> "$GITHUB_OUTPUT"
+
+    - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
+      with:
+        terraform-version: ${{ steps.setup.outputs.terraform-version }}
+        role-to-assume: ${{ steps.setup.outputs.role-arn }}
+        aws-region: ${{ fromJSON(inputs.vars).AWS_REGION }}
+        state-bucket: ${{ fromJSON(inputs.vars).TF_STATE_BUCKET }}

@@ -113,7 +113,7 @@ variable "config" {
 }
 
 variable "extra_plan_policies" {
-  description = "Extra inline policies to attach to the plan role: map of policy name to policy JSON. Names are part of the IAM object, so keep them stable. Values may depend on this module's own outputs (see ADR-0004)."
+  description = "Extra inline policies to attach to the plan role: map of policy name to policy JSON. Names are part of the IAM object, so keep them stable. Values may depend on this module's own outputs, such as manager_grant (ADR-0004)."
   type        = map(string)
   default     = {}
 }

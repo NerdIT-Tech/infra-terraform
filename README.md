@@ -117,8 +117,10 @@ for why, and for the one exception (`infra-terraform`'s own role pair,
 still defined in `trust-root.tf`). Making this possible means this repo's own
 `apply` role is granted IAM permissions to create/modify *other* repos'
 role pairs — scoped to role names matching `*-plan`/`*-apply`, with an
-explicit `Deny` (in `trust-root.tf`) preventing it from ever
+explicit `Deny` preventing it from ever
 touching its own `infra-terraform-plan`/`infra-terraform-apply` roles.
+`modules/aws/tf-iams` builds that grant (`manager_grant`), and
+`trust-root.tf` attaches it, so changing it still needs a hand-apply.
 
 ### Changing the state backend
 
@@ -224,9 +226,9 @@ assuming one of two IAM roles defined in `trust-root.tf`:
    - `TF_AWS_APPLY_ROLE_ARN` — `infra_terraform_role_arns.apply` output
 
 No AWS secrets are needed — auth is OIDC role assumption, not static keys.
-`TF_STATE_BUCKET` doubles as the state bucket name input (see
-the workflows' `TF_VAR_state_bucket_name` env var) — no separate variable
-to add for that.
+`TF_STATE_BUCKET` doubles as the state bucket name input: the
+`.github/actions/terraform-job` action exports it as
+`TF_VAR_state_bucket_name`, so you don't add a separate variable for it.
 
 ## Signing in to AWS read-only
 
@@ -238,8 +240,9 @@ through a PR here. Terraform never holds the user's password or MFA device
 
 Set it up once, in this order:
 
-1. If nobody has applied them yet, apply CI's read-only access grants in
-   `trust-root.tf` by hand (added in
+1. If nobody has applied them yet, apply CI's read-only access grants by
+   hand. `modules/aws/read-only-access` builds them, and `trust-root.tf`
+   attaches them to CI's roles (added in
    [#208](https://github.com/NerdIT-Tech/infra-terraform/pull/208); see
    [Changing the state backend](#changing-the-state-backend)). You do this
    once. CI's apply role can't create the user and role until those grants
@@ -260,9 +263,14 @@ To remove the operator user and the read-only role, follow these steps:
 1. Sign in to the AWS console as root. In
    **IAM → Users → operator → Security credentials**, delete the console
    password, and deactivate and delete the MFA device.
-2. Open a PR that removes `module "read_only_access"` from `human-access.tf`
-   and the `read_only_access` output from `outputs.tf`. CI's plan shows the
-   user, its policy, the role, and the attachment being deleted.
+2. Open a PR that removes `module "read_only_access"` from `human-access.tf`,
+   the `read_only_access` output from `outputs.tf`, and the two
+   `module.read_only_access.manager_grant` entries from `trust-root.tf`. CI's
+   plan shows the user, its policy, the role, the attachment, and CI's two
+   grant policies being deleted.
+3. After the PR merges, CI's apply can delete the user and role, but it fails
+   with `AccessDenied` on its own grant policies. Finish by applying by hand
+   (see [Changing the state backend](#changing-the-state-backend)).
 
 The root step comes first because CI's apply role is denied every credential
 action, and IAM refuses to delete a user that still has a password or MFA
@@ -277,7 +285,16 @@ underlying logic — the composite actions `terraform-pr.yml`/
 [`NerdIT-Tech/.github`](https://github.com/NerdIT-Tech/.github), pinned by
 version tag (or commit SHA where no tag exists yet); see
 [ADR-0007](docs/adr/0007-shared-composite-actions.md) for
-why and what stayed local (`.github/actions/semantic-pull-request`).
+why and what stayed local (`.github/actions/semantic-pull-request` and
+`.github/actions/terraform-job`).
+
+Every job that runs Terraform against state starts with the local
+`.github/actions/terraform-job` action. Given `role: plan` or `role: apply`,
+it installs the version in `.terraform-version`, exports the GitHub App
+credentials and `TF_VAR_state_bucket_name` to later steps, assumes the
+matching AWS role, and runs `terraform init`. To upgrade Terraform, change
+`.terraform-version`; it must name an exact version within `versions.tf`'s
+`required_version`. Local runs with `tfenv` or `tfswitch` read the same file.
 
 - **`terraform-pr.yml`** — runs on every pull request that touches `*.tf`
   files: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a
@@ -302,7 +319,7 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
     the job ([ADR-0004](docs/adr/0004-ci-role-trust.md)) that creates/updates every Terraform-consuming repo's
     AWS role pair *other than* `infra-terraform`'s own — its role is
     granted scoped `iam:*Role*`/`iam:*RolePolicy` permissions for that,
-    with an explicit `Deny` (in `trust-root.tf`) blocking it from ever
+    with an explicit `Deny` (`DenySelfModification`) blocking it from ever
     modifying its own `infra-terraform-plan`/`infra-terraform-apply` roles.
   - A successful apply releases the merged PR's plan lock. A
     `workflow_dispatch` apply releases it whoever holds it
@@ -310,6 +327,16 @@ why and what stayed local (`.github/actions/semantic-pull-request`).
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
     ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
+- **`guards.yml`** — on PRs that touch the files they read, runs the
+  `.github/scripts` unit tests and the guard scripts. The guards check that
+  the repo's files agree with each other: infra-terraform's own role trust
+  matches `terraform-apply.yml`
+  ([ADR-0004](docs/adr/0004-ci-role-trust.md)), required status checks
+  match workflow job names, and apply paths stay inside the
+  Terraform-changed filter ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
+  Each guard reads the files through one model,
+  `.github/scripts/repo_contract.py`. Its job isn't a required check, so
+  the path filter can't leave a PR unmergeable.
 - **`conventional-commits.yml`** — lints the PR title (only) against
   [Conventional Commits](https://www.conventionalcommits.org/)
   ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
