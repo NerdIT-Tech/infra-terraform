@@ -35,6 +35,13 @@ locals {
       # profile terraform_iac: 0 reviews because solo-maintained today; set
       # required_approving_review_count when a second reviewer is added.
 
+      # The profile's checks plus guards.yml's job, which only this repo has
+      # (ADR-0002). The override replaces the profile's list, so it restates
+      # the profile's two checks.
+      policy = {
+        required_status_checks = ["Plan", "Lint PR title / Lint PR title", "Check repo contract"]
+      }
+
       # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
       # trust root; the apply ARN lives in the production environment's own
       # variables, which this repo does not manage yet.

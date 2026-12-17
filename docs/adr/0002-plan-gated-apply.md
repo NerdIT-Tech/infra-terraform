@@ -16,7 +16,9 @@
   `.github/terraform-changed-filter.yml` finds no Terraform change. A
   Terraform-changing PR plans only while it holds the plan lock (ADR-0010).
 - That filter must cover every path in `terraform-apply.yml`'s
-  `on.push.paths`, so every PR that triggers an apply was planned.
+  `on.push.paths`, so every PR that triggers an apply was planned. Both list
+  `.terraform-version` and `.github/actions/terraform-job/**`, because they
+  change how every plan and apply runs (ADR-0007).
 - Concurrency: applies share group `terraform-apply` and are never
   cancelled. PR plans use `terraform-plan-<ref>` and cancel stale runs.
   Drift uses `terraform-drift`. Apply waits up to 5 minutes for the S3 lock.
