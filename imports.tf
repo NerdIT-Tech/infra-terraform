@@ -115,3 +115,7 @@ import {
   to = aws_iam_policy.homelab_state
   id = "arn:aws:iam::111974299499:policy/homelab-state-read-write"
 }
+import {
+  to = aws_iam_policy.terraform_state
+  id = "arn:aws:iam::111974299499:policy/terraform-state-read-write"
+}

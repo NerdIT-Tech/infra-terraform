@@ -5,8 +5,9 @@
 # for these users: each would put a secret in state. Their existing keys stay
 # as they are, unmanaged.
 locals {
-  account_id               = data.aws_caller_identity.current.account_id
-  homelab_state_policy_arn = "arn:aws:iam::${local.account_id}:policy/homelab-state-read-write"
+  account_id                 = data.aws_caller_identity.current.account_id
+  terraform_state_policy_arn = "arn:aws:iam::${local.account_id}:policy/terraform-state-read-write"
+  homelab_state_policy_arn   = "arn:aws:iam::${local.account_id}:policy/homelab-state-read-write"
 
   service_iam_users = {
     github-terraform = {
@@ -55,6 +56,35 @@ resource "aws_iam_policy" "homelab_state" {
   })
 }
 
+# The same access for the root state key. Nothing attaches it today.
+resource "aws_iam_policy" "terraform_state" {
+  name = "terraform-state-read-write"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "StateBucketList"
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = aws_s3_bucket.terraform_state.arn
+        Condition = { StringEquals = { "s3:prefix" = "terraform.tfstate" } }
+      },
+      {
+        Sid      = "StateObjectReadWrite"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = "${aws_s3_bucket.terraform_state.arn}/terraform.tfstate"
+      },
+      {
+        Sid      = "StateLockFile"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.terraform_state.arn}/terraform.tfstate.tflock"
+      },
+    ]
+  })
+}
+
 resource "aws_iam_user" "service" {
   for_each = local.service_iam_users
 
@@ -97,7 +127,7 @@ data "aws_iam_policy_document" "service_users_apply" {
   }
 
   statement {
-    sid    = "ManageHomelabStatePolicy"
+    sid    = "ManageStatePolicies"
     effect = "Allow"
     actions = [
       "iam:CreatePolicy",
@@ -110,7 +140,7 @@ data "aws_iam_policy_document" "service_users_apply" {
       "iam:TagPolicy",
       "iam:UntagPolicy",
     ]
-    resources = [local.homelab_state_policy_arn]
+    resources = [local.homelab_state_policy_arn, local.terraform_state_policy_arn]
   }
 
   statement {
@@ -146,13 +176,13 @@ data "aws_iam_policy_document" "service_users_plan" {
     resources = local.service_user_arns
   }
   statement {
-    sid    = "ReadHomelabStatePolicy"
+    sid    = "ReadStatePolicies"
     effect = "Allow"
     actions = [
       "iam:GetPolicy",
       "iam:ListPolicyVersions",
       "iam:GetPolicyVersion",
     ]
-    resources = [local.homelab_state_policy_arn]
+    resources = [local.homelab_state_policy_arn, local.terraform_state_policy_arn]
   }
 }
