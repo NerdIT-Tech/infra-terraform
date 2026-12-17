@@ -111,3 +111,7 @@ import {
   to       = aws_iam_user_policy_attachments_exclusive.service[each.key]
   id       = each.key
 }
+import {
+  to = aws_iam_policy.homelab_state
+  id = "arn:aws:iam::111974299499:policy/homelab-state-read-write"
+}

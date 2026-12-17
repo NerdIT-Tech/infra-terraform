@@ -7,6 +7,8 @@
 - `iam-users.tf` declares every IAM user in the account that isn't the
   `operator` user: `github-terraform`, `proxmox-ansible`, `proxmox-opentofu`.
   To add one, add an entry to `local.service_iam_users` and an import block.
+- `homelab-state-read-write`, the managed policy on `proxmox-opentofu`, is
+  declared there too, and the grant covers its exact ARN.
 - Each user's managed policies are exclusive. A policy attached outside
   Terraform shows up as drift.
 - `iam-users.tf` builds the grant that lets CI manage these users. Every Allow

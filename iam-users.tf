@@ -5,6 +5,9 @@
 # for these users: each would put a secret in state. Their existing keys stay
 # as they are, unmanaged.
 locals {
+  account_id               = data.aws_caller_identity.current.account_id
+  homelab_state_policy_arn = "arn:aws:iam::${local.account_id}:policy/homelab-state-read-write"
+
   service_iam_users = {
     github-terraform = {
       # A tag already on the live user. The key is an access key ID, so don't
@@ -18,9 +21,38 @@ locals {
     }
     proxmox-opentofu = {
       tags             = {}
-      managed_policies = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/homelab-state-read-write"]
+      managed_policies = [aws_iam_policy.homelab_state.arn]
     }
   }
+}
+
+# proxmox-opentofu's access to its own state key, and nothing else.
+resource "aws_iam_policy" "homelab_state" {
+  name = "homelab-state-read-write"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "StateBucketList"
+        Effect    = "Allow"
+        Action    = "s3:ListBucket"
+        Resource  = aws_s3_bucket.terraform_state.arn
+        Condition = { StringEquals = { "s3:prefix" = "homelab/terraform.tfstate" } }
+      },
+      {
+        Sid      = "StateObjectReadWrite"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject"]
+        Resource = "${aws_s3_bucket.terraform_state.arn}/homelab/terraform.tfstate"
+      },
+      {
+        Sid      = "StateLockFile"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.terraform_state.arn}/homelab/terraform.tfstate.tflock"
+      },
+    ]
+  })
 }
 
 resource "aws_iam_user" "service" {
@@ -43,8 +75,8 @@ resource "aws_iam_user_policy_attachments_exclusive" "service" {
 # exact, never a glob, so a merged PR can't use it to touch another user.
 # trust-root.tf attaches it to CI's roles, by hand.
 locals {
-  service_user_arns   = [for name in keys(local.service_iam_users) : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${name}"]
-  service_policy_arns = distinct(flatten([for u in local.service_iam_users : u.managed_policies]))
+  service_user_arns   = [for name in keys(local.service_iam_users) : "arn:aws:iam::${local.account_id}:user/${name}"]
+  service_policy_arns = [local.homelab_state_policy_arn]
 }
 
 data "aws_iam_policy_document" "service_users_apply" {
@@ -62,6 +94,23 @@ data "aws_iam_policy_document" "service_users_apply" {
       "iam:ListAttachedUserPolicies",
     ]
     resources = local.service_user_arns
+  }
+
+  statement {
+    sid    = "ManageHomelabStatePolicy"
+    effect = "Allow"
+    actions = [
+      "iam:CreatePolicy",
+      "iam:GetPolicy",
+      "iam:DeletePolicy",
+      "iam:ListPolicyVersions",
+      "iam:GetPolicyVersion",
+      "iam:CreatePolicyVersion",
+      "iam:DeletePolicyVersion",
+      "iam:TagPolicy",
+      "iam:UntagPolicy",
+    ]
+    resources = [local.homelab_state_policy_arn]
   }
 
   statement {
@@ -95,5 +144,15 @@ data "aws_iam_policy_document" "service_users_plan" {
       "iam:ListAttachedUserPolicies",
     ]
     resources = local.service_user_arns
+  }
+  statement {
+    sid    = "ReadHomelabStatePolicy"
+    effect = "Allow"
+    actions = [
+      "iam:GetPolicy",
+      "iam:ListPolicyVersions",
+      "iam:GetPolicyVersion",
+    ]
+    resources = [local.homelab_state_policy_arn]
   }
 }
