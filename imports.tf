@@ -99,3 +99,23 @@ import {
   to = module.repository["gitops"].github_actions_variable.this["TF_AWS_APPLY_ROLE_ARN"]
   id = "gitops:TF_AWS_APPLY_ROLE_ARN"
 }
+
+# Service IAM users (ADR-0012).
+import {
+  for_each = toset(["github-terraform", "proxmox-ansible", "proxmox-opentofu"])
+  to       = aws_iam_user.service[each.key]
+  id       = each.key
+}
+import {
+  for_each = toset(["github-terraform", "proxmox-ansible", "proxmox-opentofu"])
+  to       = aws_iam_user_policy_attachments_exclusive.service[each.key]
+  id       = each.key
+}
+import {
+  to = aws_iam_policy.homelab_state
+  id = "arn:aws:iam::111974299499:policy/homelab-state-read-write"
+}
+import {
+  to = aws_iam_policy.terraform_state
+  id = "arn:aws:iam::111974299499:policy/terraform-state-read-write"
+}
