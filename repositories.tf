@@ -24,7 +24,7 @@ locals {
     # App (ADR-0001) already has Administration/Contents access to this repo
     # independent of anything Terraform has created, so the normal plan-gated
     # CI pipeline (ADR-0002) can safely apply changes here too. The repo
-    # already existed, so this is adopted via imports.tf rather than created
+    # already existed, so this was adopted by an import rather than created
     # fresh -- see ADR-0005.
     "infra-terraform" = {
       description = "Terraform for NerdIT-Tech's GitHub-managed assets -- repositories, CI IAM roles, and GitHub App installation access."
@@ -42,7 +42,7 @@ locals {
         required_status_checks = ["Plan", "Lint PR title / Lint PR title", "Check repo contract"]
       }
 
-      # Live objects adopted via imports.tf (ADR-0005). Role ARNs come from the
+      # Live objects adopted by import (ADR-0005). Role ARNs come from the
       # trust root; the apply ARN lives in the production environment's own
       # variables, which this repo does not manage yet.
       environments = {

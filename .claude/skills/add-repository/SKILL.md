@@ -24,8 +24,6 @@ README wins; fix this file.
      `profile`, the `policy` override object, and every other argument.
   3. [`repositories.tf`](../../../repositories.tf): existing entries in
      `local.repositories` to copy the style from.
-  4. [`imports.tf`](../../../imports.tf): only when the repository already
-     exists.
 
 ## Process
 
@@ -38,8 +36,8 @@ README wins; fix this file.
    prefixes, to group repositories. The engineering team's access in
    `teams.tf` follows the list, so don't edit `teams.tf`. Elsewhere, refer to
    the repository as `module.repository["<name>"].name`, never as a string.
-3. If the repository already exists, add an import block to `imports.tf`
-   and follow the rules in that file's header comment. Without it, the plan
+3. If the repository already exists, add an import block to a new `imports.tf`.
+   Delete the block once its apply lands and a later plan is clean. Without it, the plan
    tries to create a repository that's already there:
    ```hcl
    import {
@@ -53,7 +51,7 @@ README wins; fix this file.
 
 ## Output
 
-The changed `repositories.tf` and, for an existing repository, `imports.tf`.
+The changed `repositories.tf` and, for an existing repository, a temporary `imports.tf`.
 
 ## Check
 
