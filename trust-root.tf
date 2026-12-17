@@ -155,10 +155,12 @@ module "infra_terraform_roles" {
     "read-other-repo-ci-roles" = module.infra_terraform_roles.manager_grant.plan
     "read-state-backend"       = data.aws_iam_policy_document.plan_reads_state_backend.json
     "read-read-only-access"    = module.read_only_access.manager_grant.plan
+    "read-service-users"       = data.aws_iam_policy_document.service_users_plan.json
   }
   extra_apply_policies = {
     "manage-other-repo-ci-roles" = module.infra_terraform_roles.manager_grant.apply
     "manage-read-only-access"    = module.read_only_access.manager_grant.apply
+    "manage-service-users"       = data.aws_iam_policy_document.service_users_apply.json
   }
 }
 
