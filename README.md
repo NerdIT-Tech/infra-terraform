@@ -33,8 +33,7 @@ teams/permissions/etc. as they're added later.
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
   [ADR-0004](docs/adr/0004-ci-role-trust.md) and
   [ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
-- `org.tf` — org settings and the owner's membership; `imports.tf` adopts live
-  objects. Environments, Actions variables and default-branch rulesets are
+- `org.tf` — org settings and the owner's membership. Environments, Actions variables and default-branch rulesets are
   inputs of the repository module; `terraform-drift.yml` opens an issue when
   live state drifts
   ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
@@ -60,8 +59,9 @@ state only what differs from it
 That one entry is the whole change. The engineering team's push access
 (`teams.tf`, [ADR-0008](docs/adr/0008-admin-bypass-and-break-glass.md)) and
 the `ci_role_arns` output follow the list on their own. If the repository
-already exists on GitHub, also add an import block to `imports.tf` that
-targets `module.repository["<name>"].github_repository.this`.
+already exists on GitHub, also add an `import` block in a temporary
+`imports.tf` that targets `module.repository["<name>"].github_repository.this`.
+Delete the block once its apply lands and a later plan is clean.
 
 Don't rename an entry's key without a `moved` block: the key is the state
 address, so a rename plans a destroy, and the destroy gate fails the plan
