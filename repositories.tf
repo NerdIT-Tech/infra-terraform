@@ -45,8 +45,14 @@ locals {
       # Live objects adopted by import (ADR-0005). Role ARNs come from the
       # trust root; the apply ARN lives in the production environment's own
       # variables, which this repo does not manage yet.
+      #
+      # The apply role trusts any job in the production environment
+      # (ADR-0004), so only main may deploy to it. Without this branch
+      # policy, a job on any branch could assume the apply role.
       environments = {
-        production = {}
+        production = {
+          deployment_branches = { patterns = ["main"] }
+        }
       }
       actions_variables = {
         AWS_REGION                    = "us-east-1"
