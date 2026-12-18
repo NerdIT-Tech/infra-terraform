@@ -38,6 +38,10 @@ plan job the apply environment would give it the apply role's subject.
 
 - Giving any job `environment: production` changes its OIDC subject to the
   apply role's. Check both trust policies first.
+- The apply trust matches the environment, not the branch. infra-terraform's
+  `production` environment allows deployments from `main` only
+  (`repositories.tf`). Removing that branch policy lets a job on any branch
+  assume the apply role.
 - If a workflow's environment name or plan trigger branches change, the role
   config must change in the same PR.
   `.github/scripts/check-oidc-trust-contract.py`, in the `guards`
