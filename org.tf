@@ -1,4 +1,5 @@
-# Organization-level managed objects (ADR-0005): org settings and memberships.
+# Organization-level managed objects (ADR-0005): org settings, memberships,
+# and the homelab runner group.
 # Teams are in teams.tf (ADR-0008).
 #
 # Least privilege for the daily account (ADR-0008): michaeldcanady-admin is the
@@ -11,7 +12,8 @@
 #     has no attribute for it, so it is set in the org's Authentication
 #     security page and checked by hand. It is currently OFF.
 #   - the Terraform GitHub App itself and its permissions (ADR-0001): managing
-#     it from CI would be circular.
+#     it from CI would be circular. Managing the runner group below needs the
+#     App's organization permission "Self-hosted runners: Read and write".
 #   - secret values; only their expected names are recorded in
 #     .github/expected-secrets.json and checked by .github/scripts/check-secret-names.sh.
 
@@ -69,5 +71,41 @@ resource "github_membership" "break_glass" {
 
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# The gitops runner, a self-hosted runner on the homelab cluster, registers in
+# this group, so the group decides which jobs can reach the homelab. Only
+# gitops, and only the workflows listed in selected_workflows on main, can get
+# the runner (gitops's ADR-0006). Without restricted_to_workflows, any workflow
+# on any gitops branch, including a PR branch, could get it.
+#
+# allows_public_repositories must be true because gitops is public. The
+# workflow allowlist and the required reviewers on gitops's environments make
+# that safe.
+locals {
+  # Add gitops's plan, apply, check, and configure reusable workflows here as
+  # they are built. Pin each entry to @refs/heads/main; the precondition below
+  # fails the plan otherwise.
+  homelab_runner_workflows = [
+    "NerdIT-Tech/gitops/.github/workflows/runner-test.yml@refs/heads/main",
+  ]
+}
+
+resource "github_actions_runner_group" "homelab" {
+  name                       = "homelab"
+  visibility                 = "selected"
+  selected_repository_ids    = [module.repository["gitops"].repo_id]
+  allows_public_repositories = true
+  restricted_to_workflows    = true
+  selected_workflows         = local.homelab_runner_workflows
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for w in local.homelab_runner_workflows : endswith(w, "@refs/heads/main")
+      ])
+      error_message = "Every selected_workflows entry must be pinned to @refs/heads/main."
+    }
   }
 }

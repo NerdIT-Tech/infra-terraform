@@ -11,7 +11,7 @@
   `.tfvars` or state.
 - The App gets only the permissions a managed resource type needs. Today:
   Administration, Contents, Metadata, Environments, Actions variables,
-  organization Administration and Members.
+  organization Administration, Members, and Self-hosted runners.
 - The App, its permissions and its installation's repository access are
   managed by hand in the GitHub UI, not by Terraform.
 
