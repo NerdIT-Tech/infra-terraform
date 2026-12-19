@@ -13,9 +13,9 @@ status=0
 
 # compare LABEL WANT HAVE: report a difference between two sorted name lists.
 compare() {
-  local diff_out
-  if ! diff_out="$(diff <(printf '%s\n' "$2") <(printf '%s\n' "$3"))"; then
-    echo "::error::secret names differ for $1 (< expected, > live)"
+  local label="$1" want="$2" have="$3" diff_out
+  if ! diff_out="$(diff <(printf '%s\n' "$want") <(printf '%s\n' "$have"))"; then
+    echo "::error::secret names differ for $label (< expected, > live)"
     echo "$diff_out"
     status=1
   fi

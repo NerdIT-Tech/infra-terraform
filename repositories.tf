@@ -225,8 +225,8 @@ locals {
       # apply credentials. The owner sets the values by hand with
       # `gh secret set --env`; .github/expected-secrets.json lists the names.
       # The required reviewer approves a run before its code reaches the
-      # self-hosted runner, and both roles trust these environments, so only
-      # main may deploy to them (gitops ADR 0006). gitops's adopted_legacy
+      # self-hosted runner (gitops ADR 0006). Both roles trust these
+      # environments, so only main may deploy to them. gitops's adopted_legacy
       # profile protects no branch, so pin main by pattern.
       # prevent_self_review stays off: the owner is the only reviewer.
       environments = {
