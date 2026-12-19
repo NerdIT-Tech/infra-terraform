@@ -209,20 +209,35 @@ locals {
           # matrix) -- no reason for this role to read it. Add it here if that
           # ever changes.
           state_keys = ["gitops/omada/terraform.tfstate"]
-          # gitops's terraform-pr.yml plan job declares `environment: homelab`
-          # to reach Proxmox connection secrets/vars scoped to that environment,
-          # and its apply job is gated by that same homelab environment -- see
-          # ADR-0004.
-          plan_environment  = "homelab"
-          apply_environment = "homelab"
+          # gitops's plan jobs declare `environment: homelab-plan` and its
+          # apply jobs `environment: homelab-apply`, so each role trusts only
+          # its own phase's environment (ADR-0004; gitops ADR 0005).
+          plan_environment  = "homelab-plan"
+          apply_environment = "homelab-apply"
         }
       }
 
       # TF_AWS_PLAN_ROLE_ARN / TF_AWS_APPLY_ROLE_ARN are derived from `ci` above.
       # PORKBUN_API_KEY is deliberately absent: it is a credential stored as a
       # plain variable and belongs in a secret (ADR-0005).
+      #
+      # Secrets split by phase (gitops ADR 0005), so a plan job never holds
+      # apply credentials. The owner sets the values by hand with
+      # `gh secret set --env`; .github/expected-secrets.json lists the names.
+      # The required reviewer approves a run before its code reaches the
+      # self-hosted runner (gitops ADR 0006). Both roles trust these
+      # environments, so only main may deploy to them. gitops's adopted_legacy
+      # profile protects no branch, so pin main by pattern.
+      # prevent_self_review stays off: the owner is the only reviewer.
       environments = {
-        homelab = {}
+        homelab-plan = {
+          reviewer_users      = [64753032] # michaeldcanady
+          deployment_branches = { patterns = ["main"] }
+        }
+        homelab-apply = {
+          reviewer_users      = [64753032] # michaeldcanady
+          deployment_branches = { patterns = ["main"] }
+        }
       }
     }
 
