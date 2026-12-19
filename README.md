@@ -33,7 +33,8 @@ teams/permissions/etc. as they're added later.
   [Adding a Terraform-consuming repo](#adding-a-terraform-consuming-repo),
   [ADR-0004](docs/adr/0004-ci-role-trust.md) and
   [ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
-- `org.tf` — org settings and the owner's membership. Environments, Actions variables and default-branch rulesets are
+- `org.tf` — org settings, the owner's membership, and the `homelab` runner
+  group. Environments, Actions variables and default-branch rulesets are
   inputs of the repository module; `terraform-drift.yml` opens an issue when
   live state drifts
   ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
