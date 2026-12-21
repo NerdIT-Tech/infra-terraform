@@ -84,11 +84,14 @@ resource "github_membership" "break_glass" {
 # workflow allowlist and the required reviewers on gitops's environments make
 # that safe.
 locals {
-  # Add gitops's plan, apply, check, and configure reusable workflows here as
-  # they are built. Pin each entry to @refs/heads/main; the precondition below
-  # fails the plan otherwise.
+  # Add gitops's plan and apply reusable workflows here when they are built.
+  # Pin each entry to @refs/heads/main; the precondition below fails the plan
+  # otherwise.
   homelab_runner_workflows = [
     "NerdIT-Tech/gitops/.github/workflows/runner-test.yml@refs/heads/main",
+    "NerdIT-Tech/gitops/.github/workflows/ansible-check.yml@refs/heads/main",
+    "NerdIT-Tech/gitops/.github/workflows/ansible-configure-nodes.yml@refs/heads/main",
+    "NerdIT-Tech/gitops/.github/workflows/ansible-drift-check.yml@refs/heads/main",
   ]
 }
 
