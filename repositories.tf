@@ -238,6 +238,14 @@ locals {
           reviewer_users      = [64753032] # michaeldcanady
           deployment_branches = { patterns = ["main"] }
         }
+        # The exception to the reviewer rule above (gitops ADR 0010): the daily
+        # scheduled Drift check runs only reviewed code on main, so an approval
+        # would only be a reminder to click. Branch protection on main is the
+        # only guard on the root credentials here. No AWS role trusts it: the
+        # Drift check reads no Terraform state.
+        homelab-drift = {
+          deployment_branches = { patterns = ["main"] }
+        }
       }
     }
 
