@@ -225,14 +225,17 @@ locals {
       # apply credentials. The owner sets the values by hand with
       # `gh secret set --env`; .github/expected-secrets.json lists the names.
       # The required reviewer approves a run before its code reaches the
-      # self-hosted runner (gitops ADR 0006). Both roles trust these
-      # environments, so only main may deploy to them. gitops's adopted_legacy
-      # profile protects no branch, so pin main by pattern.
+      # self-hosted runner (gitops ADR 0006). homelab-plan admits any branch,
+      # so a PR plan or a branch run waits for that approval instead of
+      # failing (gitops ADR 0007). The approval is the control: approve only
+      # after you read the diff. The runner group still admits only reusable
+      # workflows on main. homelab-apply holds the apply credentials, so only
+      # main may deploy to it. gitops's adopted_legacy profile protects no
+      # branch, so pin main by pattern.
       # prevent_self_review stays off: the owner is the only reviewer.
       environments = {
         homelab-plan = {
-          reviewer_users      = [64753032] # michaeldcanady
-          deployment_branches = { patterns = ["main"] }
+          reviewer_users = [64753032] # michaeldcanady
         }
         homelab-apply = {
           reviewer_users      = [64753032] # michaeldcanady
