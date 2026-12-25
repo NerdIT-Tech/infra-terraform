@@ -5,45 +5,51 @@ locals {
   # optional(...) attribute to var.policy.
   profiles = {
     standard = {
-      auto_init                       = true
-      has_wiki                        = false
-      has_projects                    = false
-      allow_squash_merge              = true
-      allow_merge_commit              = false
-      allow_rebase_merge              = false
-      allow_auto_merge                = false
-      delete_branch_on_merge          = true
-      enable_branch_protection        = true
-      required_approving_review_count = 1
-      required_status_checks          = []
+      auto_init                             = true
+      has_wiki                              = false
+      has_projects                          = false
+      allow_squash_merge                    = true
+      allow_merge_commit                    = false
+      allow_rebase_merge                    = false
+      allow_auto_merge                      = false
+      delete_branch_on_merge                = true
+      enable_branch_protection              = true
+      required_approving_review_count       = 1
+      required_status_checks                = []
+      strict_required_status_checks         = true
+      required_status_checks_integration_id = null
     }
     adopted_legacy = {
-      auto_init                       = false
-      has_wiki                        = true
-      has_projects                    = true
-      allow_squash_merge              = true
-      allow_merge_commit              = true
-      allow_rebase_merge              = true
-      allow_auto_merge                = false
-      delete_branch_on_merge          = false
-      enable_branch_protection        = false
-      required_approving_review_count = 1
-      required_status_checks          = []
+      auto_init                             = false
+      has_wiki                              = true
+      has_projects                          = true
+      allow_squash_merge                    = true
+      allow_merge_commit                    = true
+      allow_rebase_merge                    = true
+      allow_auto_merge                      = false
+      delete_branch_on_merge                = false
+      enable_branch_protection              = false
+      required_approving_review_count       = 1
+      required_status_checks                = []
+      strict_required_status_checks         = true
+      required_status_checks_integration_id = null
     }
     # required_status_checks must equal workflow job names; checked offline by
     # .github/scripts/check-required-checks.py (ADR-0002).
     terraform_iac = {
-      auto_init                       = false
-      has_wiki                        = false
-      has_projects                    = false
-      allow_squash_merge              = true
-      allow_merge_commit              = false
-      allow_rebase_merge              = false
-      allow_auto_merge                = false
-      delete_branch_on_merge          = true
-      enable_branch_protection        = true
-      required_approving_review_count = 0
-      required_status_checks          = ["Plan", "Lint PR title / Lint PR title"]
+      auto_init                             = false
+      has_wiki                              = false
+      has_projects                          = false
+      allow_squash_merge                    = true
+      allow_merge_commit                    = false
+      allow_rebase_merge                    = false
+      allow_auto_merge                      = false
+      delete_branch_on_merge                = true
+      enable_branch_protection              = true
+      required_approving_review_count       = 0
+      required_status_checks                = ["Plan", "Lint PR title / Lint PR title"]
+      strict_required_status_checks         = true
+      required_status_checks_integration_id = null
     }
   }
 
@@ -124,10 +130,10 @@ resource "github_repository_pages" "this" {
 }
 
 # Default-branch protection as a repository ruleset (ADR-0005), replacing
-# classic branch protection. Each profile knob maps one-to-one: review count
-# -> pull_request, status checks -> required_status_checks (strict), enable
-# flag -> count. enforce_admins = false keeps the classic behaviour of letting
-# organization admins bypass.
+# classic branch protection. The profile knobs map as follows: review count ->
+# pull_request; status checks, strict flag, and integration ID ->
+# required_status_checks; enable flag -> count. enforce_admins = false keeps
+# the classic behaviour of letting organization admins bypass.
 resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
 
@@ -171,13 +177,14 @@ resource "github_repository_ruleset" "default" {
       for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
 
       content {
-        strict_required_status_checks_policy = true
+        strict_required_status_checks_policy = local.effective.strict_required_status_checks
 
         dynamic "required_check" {
           for_each = toset(local.effective.required_status_checks)
 
           content {
-            context = required_check.value
+            context        = required_check.value
+            integration_id = local.effective.required_status_checks_integration_id
           }
         }
       }
