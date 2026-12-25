@@ -399,8 +399,8 @@ In the repo's **Settings**:
    setting the `github_repository` resource doesn't expose, so it stays a
    manual one-time step even though the merge-method toggles below don't.
 
-Everything else — branch protection requiring the `Plan` and `Lint PR
-title` status checks, "Require branches to be up to date before merging",
+Everything else — branch protection and its required status checks,
+"Require branches to be up to date before merging",
 and the squash-only merge-method toggles — is itself Terraform-managed via
 the `"infra-terraform"` entry in `repositories.tf`, the same as every
 other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).

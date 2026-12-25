@@ -35,11 +35,18 @@ locals {
       # profile terraform_iac: 0 reviews because solo-maintained today; set
       # required_approving_review_count when a second reviewer is added.
 
-      # The profile's checks plus guards.yml's job, which only this repo has
-      # (ADR-0002). The override replaces the profile's list, so it restates
-      # the profile's two checks.
+      # The profile's checks plus two jobs required only here (ADR-0002):
+      # guards.yml's, and terraform-pr.yml's lint job. Plan needs the lint job,
+      # so a lint failure skips Plan, and a skipped required check may not
+      # block the merge. The override replaces the profile's list, so it
+      # restates the profile's two checks.
       policy = {
-        required_status_checks = ["Plan", "Lint PR title / Lint PR title", "Check repo contract"]
+        required_status_checks = [
+          "Plan",
+          "Lint PR title / Lint PR title",
+          "Check repo contract",
+          "Format, validate, lint, scan",
+        ]
       }
 
       # Live objects adopted by import (ADR-0005). Role ARNs come from the
