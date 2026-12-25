@@ -67,10 +67,24 @@ variable "has_issues" {
 }
 
 variable "enable_pages" {
-  description = "Enable GitHub Pages, built from a GitHub Actions workflow (not the legacy branch-based build)."
+  description = "Enable GitHub Pages. Unless pages_source is set, a GitHub Actions workflow builds the site."
   type        = bool
   default     = false
   nullable    = false
+}
+
+variable "pages_source" {
+  description = "Branch and path to publish the GitHub Pages site from, instead of a GitHub Actions workflow (requires enable_pages)."
+  type = object({
+    branch = string
+    path   = optional(string, "/")
+  })
+  default = null
+
+  validation {
+    condition     = var.pages_source == null || var.enable_pages
+    error_message = "pages_source can only be set when enable_pages is true."
+  }
 }
 
 variable "gitignore_template" {

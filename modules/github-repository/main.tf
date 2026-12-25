@@ -126,7 +126,16 @@ resource "github_repository_pages" "this" {
   count = var.enable_pages ? 1 : 0
 
   repository = github_repository.this.name
-  build_type = "workflow"
+  build_type = var.pages_source == null ? "workflow" : "legacy"
+
+  dynamic "source" {
+    for_each = var.pages_source == null ? [] : [var.pages_source]
+
+    content {
+      branch = source.value.branch
+      path   = source.value.path
+    }
+  }
 }
 
 # Default-branch protection as a repository ruleset (ADR-0005), replacing
