@@ -63,9 +63,11 @@ the gap between what was reviewed and what is applied.
   `NerdIT-Tech/.github`.
 - The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
   successful apply and kept when the apply fails.
-- Required check names are tested against job names
-  (`check-required-checks.py`, in the `guards` workflow). Renaming a job
-  updates both. A job that calls a reusable workflow reports as
+- Required check names in the module's profiles are tested against job
+  names (`check-required-checks.py`, in the `guards` workflow). Renaming a
+  job updates both. Names that an entry in `repositories.tf` sets aren't
+  tested: if you rename one of those jobs, update the entry in the same PR,
+  or the check never reports and blocks every merge. A job that calls a reusable workflow reports as
   `<caller job> / <called job>`, so the profile requires
   `Lint PR title / Lint PR title`. The called job's name
   lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
@@ -73,3 +75,8 @@ the gap between what was reviewed and what is applied.
 - `guards.yml` runs on every PR because its `Check repo contract` job is a
   required check on infra-terraform. Don't give it a path filter: a
   required check that never starts blocks the merge.
+- infra-terraform requires the `Format, validate, lint, scan` job as well as
+  `Plan`. `Plan` needs that job, so a lint failure skips `Plan`, and GitHub
+  might not block a merge on a skipped check. Don't add `if: always()` to
+  `Plan` instead: it adds a failure path to a job that holds AWS
+  credentials.

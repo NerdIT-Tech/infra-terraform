@@ -35,11 +35,11 @@ locals {
       # profile terraform_iac: 0 reviews because solo-maintained today; set
       # required_approving_review_count when a second reviewer is added.
 
-      # The profile's checks plus two jobs required only here (ADR-0002):
-      # guards.yml's, and terraform-pr.yml's lint job. Plan needs the lint job,
-      # so a lint failure skips Plan, and a skipped required check may not
-      # block the merge. The override replaces the profile's list, so it
-      # restates the profile's two checks.
+      # The profile's checks plus two that only this repo requires: the
+      # guards.yml job and the lint job in terraform-pr.yml. Plan needs the
+      # lint job, so a lint failure skips Plan, and GitHub might not block a
+      # merge on a skipped check (ADR-0002). The override replaces the
+      # profile's list, so it restates the profile's two checks.
       policy = {
         required_status_checks = [
           "Plan",
