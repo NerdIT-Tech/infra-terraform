@@ -170,8 +170,14 @@ locals {
       description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
       visibility  = "public"
       topics      = ["infrastructure", "software-factory"]
+      # The check names are the job names in that repo's ci workflow. No guard
+      # here reads another repo's workflows, so a test there pins the names.
+      # Not strict: main runs the full checks on every push instead.
       policy = {
-        auto_init = false # History arrives by push, so no initial commit.
+        auto_init                             = false # History arrives by push, so no initial commit.
+        required_status_checks                = ["Typecheck and test", "Mutation score", "Skill pins"]
+        strict_required_status_checks         = false
+        required_status_checks_integration_id = 15368 # GitHub Actions
       }
 
       environments = {
