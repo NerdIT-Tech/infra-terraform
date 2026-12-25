@@ -133,7 +133,7 @@ resource "github_repository_pages" "this" {
 # classic branch protection. The profile knobs map as follows: review count ->
 # pull_request; status checks, strict flag, and integration ID ->
 # required_status_checks; enable flag -> count. enforce_admins = false keeps
-# the classic behaviour of letting organization admins bypass.
+# the classic behavior of letting organization admins bypass.
 resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
 
