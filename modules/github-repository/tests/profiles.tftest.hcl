@@ -603,6 +603,7 @@ run "null_arguments_use_defaults" {
     topics                     = null
     has_issues                 = null
     enable_pages               = null
+    pages_source               = null
     vulnerability_alerts       = null
     default_branch             = null
     require_code_owner_reviews = null
@@ -651,4 +652,48 @@ run "null_arguments_use_defaults" {
     )
     error_message = "null environments, actions_variables, and ci must create nothing"
   }
+}
+
+run "pages_builds_from_a_workflow_by_default" {
+  command = plan
+
+  variables {
+    enable_pages = true
+  }
+
+  assert {
+    condition = (
+      github_repository_pages.this[0].build_type == "workflow" &&
+      length(github_repository_pages.this[0].source) == 0
+    )
+    error_message = "enable_pages alone must plan a workflow-built site with no branch source"
+  }
+}
+
+run "pages_publishes_from_a_branch" {
+  command = plan
+
+  variables {
+    enable_pages = true
+    pages_source = { branch = "gh-pages" }
+  }
+
+  assert {
+    condition = (
+      github_repository_pages.this[0].build_type == "legacy" &&
+      github_repository_pages.this[0].source[0].branch == "gh-pages" &&
+      github_repository_pages.this[0].source[0].path == "/"
+    )
+    error_message = "pages_source must plan a branch-published site, from the root path by default"
+  }
+}
+
+run "pages_source_needs_pages_enabled" {
+  command = plan
+
+  variables {
+    pages_source = { branch = "gh-pages" }
+  }
+
+  expect_failures = [var.pages_source]
 }
