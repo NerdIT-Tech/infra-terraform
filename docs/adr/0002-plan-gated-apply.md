@@ -46,6 +46,8 @@ the gap between what was reviewed and what is applied.
 - The `main` ruleset requires branches to be up to date before merging,
   which keeps reused PR plans from going stale. The module sets this only
   when a profile lists required checks, so a profile without any loses it.
+  An entry that sets `policy.strict_required_status_checks = false` loses it
+  too, so never set that on a repo that reuses PR plans.
 - A stale-plan apply failure is fixed with a `workflow_dispatch` of
   `terraform-apply.yml`.
 - Adding an apply path without covering it in the filter fails the

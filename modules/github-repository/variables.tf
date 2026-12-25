@@ -124,7 +124,7 @@ variable "policy" {
   description = <<-EOT
     Per-repository overrides of the profile's policy defaults (ADR-0005). Set
     only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The eleven knobs
+    profile value. Unknown attributes are rejected by the type. The thirteen knobs
     and their profile values are in local.profiles (main.tf):
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
@@ -139,20 +139,28 @@ variable "policy" {
       enable_branch_protection        bool         protect the default branch
       required_approving_review_count number       approving reviews required
       required_status_checks          list(string) status check contexts required
+      strict_required_status_checks   bool         require a branch to be up to
+                                                   date before it merges
+      required_status_checks_integration_id
+                                      number       ID of the only GitHub App that
+                                                   can report the required checks;
+                                                   null accepts any app
     Profile values: see local.profiles in main.tf.
   EOT
   type = object({
-    auto_init                       = optional(bool)
-    has_wiki                        = optional(bool)
-    has_projects                    = optional(bool)
-    allow_squash_merge              = optional(bool)
-    allow_merge_commit              = optional(bool)
-    allow_rebase_merge              = optional(bool)
-    allow_auto_merge                = optional(bool)
-    delete_branch_on_merge          = optional(bool)
-    enable_branch_protection        = optional(bool)
-    required_approving_review_count = optional(number)
-    required_status_checks          = optional(list(string))
+    auto_init                             = optional(bool)
+    has_wiki                              = optional(bool)
+    has_projects                          = optional(bool)
+    allow_squash_merge                    = optional(bool)
+    allow_merge_commit                    = optional(bool)
+    allow_rebase_merge                    = optional(bool)
+    allow_auto_merge                      = optional(bool)
+    delete_branch_on_merge                = optional(bool)
+    enable_branch_protection              = optional(bool)
+    required_approving_review_count       = optional(number)
+    required_status_checks                = optional(list(string))
+    strict_required_status_checks         = optional(bool)
+    required_status_checks_integration_id = optional(number)
   })
   default  = {}
   nullable = false
@@ -160,6 +168,12 @@ variable "policy" {
   validation {
     condition     = var.policy.required_approving_review_count == null ? true : var.policy.required_approving_review_count >= 0 && var.policy.required_approving_review_count <= 6 && var.policy.required_approving_review_count == floor(var.policy.required_approving_review_count)
     error_message = "policy.required_approving_review_count must be an integer from 0 to 6."
+  }
+
+  # The provider treats 0 as unset, which would accept a check from any app.
+  validation {
+    condition     = var.policy.required_status_checks_integration_id == null ? true : var.policy.required_status_checks_integration_id >= 1 && var.policy.required_status_checks_integration_id == floor(var.policy.required_status_checks_integration_id)
+    error_message = "policy.required_status_checks_integration_id must be a positive integer."
   }
 }
 
