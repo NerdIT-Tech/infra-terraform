@@ -89,6 +89,16 @@ locals {
       license_template = "mit" # TODO: confirm license choice
     }
 
+    "actions" = {
+      description = "Composite actions and reusable workflows shared across NerdIT-Tech repositories."
+      visibility  = "public"
+      topics      = ["infrastructure", "github-actions", "github-workflows"]
+
+      policy = {
+        auto_init = false # History and tags arrive by push from .github, so no initial commit.
+      }
+    }
+
     "tplink-omada-sdk-for-go" = {
       description = "Go SDK for the TP-Link Omada Controller API." # TODO: confirm/edit description
       visibility  = "public"
