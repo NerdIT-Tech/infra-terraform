@@ -58,8 +58,8 @@ The changed `repositories.tf` and, for an existing repository, a temporary `impo
 From the repo root, these must pass. CI runs the same three before the plan.
 
 ```bash
-terraform fmt -check -recursive
-terraform init -backend=false -input=false >/dev/null && terraform validate
+tofu fmt -check -recursive
+tofu init -backend=false -input=false >/dev/null && tofu validate
 tflint
 ```
 

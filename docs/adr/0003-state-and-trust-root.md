@@ -5,8 +5,8 @@
 ## Decision
 
 - State is in an S3 bucket with native lockfile locking (`use_lockfile`,
-  Terraform >= 1.10), no DynamoDB table. The backend is partially
-  configured with `-backend-config` at `terraform init`.
+  OpenTofu >= 1.10), no DynamoDB table. The backend is partially
+  configured with `-backend-config` at `tofu init`.
 - The bucket is shared by every repo, each under its own state key.
 - Everything CI's own credentials or state depend on lives in
   `trust-root.tf`, and nothing else does: the bucket and its policies, the
@@ -41,5 +41,8 @@ enforces TLS, blocks public access, and holds no secrets.
   `trust-root.tf`. If CI should apply it, keep it out.
 - The bucket has `prevent_destroy`. Retiring it takes a separate, reviewed
   change.
-- If the bucket ever holds state with sensitive values, revisit SSE-KMS.
+- If the bucket ever holds state with sensitive values, revisit SSE-KMS and
+  OpenTofu's state encryption. State encryption stays off until then: the
+  bucket already encrypts at rest, and encrypted state would block the way
+  back to Terraform (ADR-0013).
 - The plan role can list (not read) every repo's state key names.

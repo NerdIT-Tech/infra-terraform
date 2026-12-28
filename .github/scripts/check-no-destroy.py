@@ -4,12 +4,12 @@
 ADR-0006 / issue #136: `prevent_destroy` is a lifecycle rule inside the
 resource's own configuration, so it vanishes when a repository's entry in
 `local.repositories` (repositories.tf) is removed or renamed -- the plan then shows a plain destroy. This reads
-`terraform show -json <plan>` and fails when any protected resource has a
+`tofu show -json <plan>` and fails when any protected resource has a
 `delete` action (a replacement counts: it lists `delete` too), unless the pull
 request carries the opt-in label. The label is read live from the API, not
 from the event payload, so adding it and re-running the job works.
 
-Usage: terraform show -json tfplan | check-no-destroy.py --plan - [--pr N]
+Usage: tofu show -json tfplan | check-no-destroy.py --plan - [--pr N]
 Needs `gh` and GH_TOKEN/GITHUB_REPOSITORY only when --pr is given.
 """
 import argparse

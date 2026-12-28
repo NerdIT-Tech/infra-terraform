@@ -44,3 +44,4 @@ to the code it explains, or leave it to the commit message and PR.
 | [0010](0010-plan-lock.md) | One Terraform-changing PR plans at a time, via `/plan` and an S3 plan lock |
 | [0011](0011-human-read-only-access.md) | Human AWS access is CI-applied, read-only, and credential-free |
 | [0012](0012-service-iam-users.md) | Service IAM users are declared and CI-managed on exact ARNs |
+| [0013](0013-opentofu.md) | OpenTofu runs this configuration |

@@ -43,7 +43,7 @@ list that everything reads can't.
 ## Tripwires
 
 - Changing a profile or module default changes every repo using it. Check the
-  plan for each. `terraform -chdir=modules/github-repository test` pins the
+  plan for each. `tofu -chdir=modules/github-repository test` pins the
   profiles.
 - Add a profile only when two repos share a shape. A one-off is an override.
 - An entry's omitted arguments pass null, and the module's defaulted

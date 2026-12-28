@@ -1,6 +1,6 @@
 # Offline tests (mock provider, plan only) pinning what each profile resolves
 # to -- the policy that lives here, not in repositories.tf. Run with
-# `terraform -chdir=modules/github-repository test`.
+# `tofu -chdir=modules/github-repository test`.
 
 mock_provider "github" {}
 

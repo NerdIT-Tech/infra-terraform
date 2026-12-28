@@ -1,6 +1,14 @@
+# Stops Terraform with "Unsupported block type". This config runs on OpenTofu
+# only, including a hand apply of trust-root.tf (ADR-0013).
+language {
+  compatible_with {
+    opentofu = ">= 1.12"
+  }
+}
+
 terraform {
   # >= 1.10 for the S3 backend's native `use_lockfile` locking (ADR-0003).
-  # CI installs the exact version in .terraform-version, which must satisfy
+  # CI installs the exact version in .opentofu-version, which must satisfy
   # this constraint.
   required_version = "~> 1.10"
 

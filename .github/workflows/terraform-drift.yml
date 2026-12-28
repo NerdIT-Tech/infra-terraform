@@ -43,7 +43,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set +e
-          terraform plan -input=false -lock-timeout=5m -detailed-exitcode -no-color > plan.txt 2>&1
+          tofu plan -input=false -lock-timeout=5m -detailed-exitcode -no-color > plan.txt 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1

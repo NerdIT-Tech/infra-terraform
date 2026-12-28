@@ -17,7 +17,7 @@
   Terraform-changing PR plans only while it holds the plan lock (ADR-0010).
 - That filter must cover every path in `terraform-apply.yml`'s
   `on.push.paths`, so every PR that triggers an apply was planned. Both list
-  `.terraform-version` and `.github/actions/terraform-job/**`, because they
+  `.opentofu-version` and `.github/actions/terraform-job/**`, because they
   change how every plan and apply runs (ADR-0007).
 - Neither lists `terraform-apply.yml` itself. A PR that changes only a
   workflow, including the apply workflow, doesn't plan and doesn't apply.
