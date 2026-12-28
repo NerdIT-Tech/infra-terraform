@@ -87,12 +87,16 @@ locals {
   # Add gitops's plan and apply reusable workflows here when they are built.
   # Pin each entry to @refs/heads/main; the precondition below fails the plan
   # otherwise.
-  homelab_runner_workflows = [
+  #
+  # Sorted because GitHub sometimes returns the list in alphabetical order, and
+  # the provider plans any other order as a change
+  # (integrations/terraform-provider-github#3478).
+  homelab_runner_workflows = sort([
     "NerdIT-Tech/gitops/.github/workflows/runner-test.yml@refs/heads/main",
     "NerdIT-Tech/gitops/.github/workflows/ansible-check.yml@refs/heads/main",
     "NerdIT-Tech/gitops/.github/workflows/ansible-configure-nodes.yml@refs/heads/main",
     "NerdIT-Tech/gitops/.github/workflows/ansible-drift-check.yml@refs/heads/main",
-  ]
+  ])
 }
 
 resource "github_actions_runner_group" "homelab" {
