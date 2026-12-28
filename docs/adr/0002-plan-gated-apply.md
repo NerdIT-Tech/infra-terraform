@@ -73,7 +73,7 @@ the gap between what was reviewed and what is applied.
   can replace a pending apply.
 - `terraform-release-lock` deletes the lock whoever owns it. A cancelled PR
   plan can therefore remove a running apply's lock. The fix belongs in
-  `NerdIT-Tech/.github`.
+  `NerdIT-Tech/actions`.
 - The PR's sticky plan comment (`<!-- terraform-plan -->`) is deleted after a
   successful apply and kept when the apply fails.
 - Required check names in the module's profiles are tested against job
@@ -83,7 +83,7 @@ the gap between what was reviewed and what is applied.
   or the check never reports and blocks every merge. A job that calls a reusable workflow reports as
   `<caller job> / <called job>`, so the profile requires
   `Lint PR title / Lint PR title`. The called job's name
-  lives in `NerdIT-Tech/.github` and isn't checked: if it changes, bump the
+  lives in `NerdIT-Tech/actions` and isn't checked: if it changes, bump the
   pinned SHA and the profile in the same PR.
 - `guards.yml` runs on every PR because its `Check repo contract` job is a
   required check on infra-terraform. Don't give it a path filter: a

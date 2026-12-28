@@ -1,4 +1,4 @@
-# ADR-0007: The Terraform pipeline uses NerdIT-Tech/.github's composite actions
+# ADR-0007: The Terraform pipeline uses NerdIT-Tech/actions's composite actions
 
 **Status:** Accepted
 
@@ -7,7 +7,7 @@
 - `terraform-pr.yml`, `terraform-apply.yml` and `terraform-drift.yml` call
   `terraform-lint-scan`, `terraform-init-s3`, `terraform-plan`,
   `terraform-release-lock` and `resolve-pr` from
-  `NerdIT-Tech/.github/.github/actions/<name>`, pinned to the floating
+  `NerdIT-Tech/actions/.github/actions/<name>`, pinned to the floating
   major tag. `terraform-lint-scan`, `terraform-init-s3` and `terraform-plan`
   run OpenTofu and are on `v2`; `v1` runs Terraform (ADR-0013).
   `terraform-release-lock` and the plan-lock actions (ADR-0010) don't run the
@@ -45,9 +45,9 @@ through the major tag, instead of being copied by hand.
   call it from a reusable workflow in another repo. A composite action can't
   read `vars` or `secrets`, so callers pass `toJSON(vars)` and
   `secrets.TF_GITHUB_APP_PEM` as inputs.
-- `NerdIT-Tech/.github`'s release automation has skipped tags before
+- `NerdIT-Tech/actions`'s release automation has skipped tags before
   (NerdIT-Tech/.github#42). A higher tag isn't proof a fix landed. When a fix
   matters, read the file at the tag.
 - These actions assume this repo's AWS roles and touch its state lock, so
-  `NerdIT-Tech/.github`'s review and release flow is part of this repo's
+  `NerdIT-Tech/actions`'s review and release flow is part of this repo's
   trust boundary.

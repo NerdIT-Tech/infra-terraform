@@ -8,7 +8,7 @@
   next to the state. It's taken with a conditional write
   (`If-None-Match: *`), so two PRs racing for it can't both win. The logic is
   the `terraform-plan-lock-acquire`, `-check` and `-release` actions in
-  `NerdIT-Tech/.github` (ADR-0007).
+  `NerdIT-Tech/actions` (ADR-0007).
 - The actions return decisions, not just lock states, and the workflows
   branch on those. `-check` returns `may-plan` and, when that's `false`, the
   `message` that `Plan` posts as its sticky comment. `-acquire` returns

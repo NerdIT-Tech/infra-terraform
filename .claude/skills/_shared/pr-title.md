@@ -29,7 +29,7 @@ and with the label, `feat(github): add a break-glass org owner`.
 - The scope list lives in `.github/workflows/conventional-commits.yml`.
 - The types, required scope, subject pattern `^#[0-9]+`, and the
   `no-issue-required` exemption are the defaults of the reusable workflow
-  that file pins, `NerdIT-Tech/.github` `reusable-semantic-pr-title.yml`.
+  that file pins, `NerdIT-Tech/actions` `reusable-semantic-pr-title.yml`.
   If the lint rejects a title that matches this page, read that workflow at
   the pinned SHA and fix this page.
 - The squash-merge decision is in the ADRs; see

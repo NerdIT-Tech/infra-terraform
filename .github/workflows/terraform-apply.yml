@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Composite actions below are ported to NerdIT-Tech/.github and pinned
+      # Composite actions below are ported to NerdIT-Tech/actions and pinned
       # to its floating major-version tags (see terraform-pr.yml for the
       # general rationale, #58). resolve-pr is the one exception: only its
       # exact resolve-pr/v1.0.0 tag exists upstream so far, no floating
@@ -53,7 +53,7 @@ jobs:
       # appears, then switch to resolve-pr/v1 like the others below.
       # ./.github/actions/terraform-job is local on purpose (ADR-0007).
       - id: resolve
-        uses: NerdIT-Tech/.github/.github/actions/resolve-pr@resolve-pr/v1.0.0
+        uses: NerdIT-Tech/actions/.github/actions/resolve-pr@resolve-pr/v1.0.0
 
       # Read-only role: this job only reads state (to fmt/refresh a fresh
       # plan on the fallback path) and never writes it -- only the apply
@@ -84,7 +84,7 @@ jobs:
         # fails fast instead of sitting on the `terraform-apply`
         # concurrency group and blocking every later apply behind it.
         timeout-minutes: 15
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v2
+        uses: NerdIT-Tech/actions/.github/actions/terraform-plan@terraform-plan/v2
         with:
           out-file: ${{ env.TF_PLAN_FILE }}
 
@@ -96,7 +96,7 @@ jobs:
       # OpenTofu's own exit, so this is a harmless no-op then. Runs
       # unconditionally -- on the reuse path no lock was ever taken, so
       # this is just a no-op there.
-      - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
+      - uses: NerdIT-Tech/actions/.github/actions/terraform-release-lock@terraform-release-lock/v1
         if: always()
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
@@ -160,7 +160,7 @@ jobs:
       # A direct push has neither, so there's nothing to release.
       - name: Release PR plan lock
         if: needs.plan.outputs.pr-number != '' || github.event_name == 'workflow_dispatch'
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
+        uses: NerdIT-Tech/actions/.github/actions/terraform-plan-lock-release@terraform-plan-lock-release/v1
         with:
           pr-number: ${{ needs.plan.outputs.pr-number }}
           force: ${{ github.event_name == 'workflow_dispatch' }}
