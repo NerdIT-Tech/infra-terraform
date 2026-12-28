@@ -4,7 +4,7 @@ description: >-
   OpenTofu version in .opentofu-version, exports the GitHub App
   credentials and TF_VAR_state_bucket_name for later steps, assumes the plan
   or apply AWS role, and runs `tofu init` against the S3 backend through
-  NerdIT-Tech/.github's terraform-init-s3. Run it after actions/checkout.
+  NerdIT-Tech/actions's terraform-init-s3. Run it after actions/checkout.
   Local, not upstream, because it wires this repo's own variables and
   secret (ADR-0007).
 
@@ -80,7 +80,7 @@ runs:
           echo "role-arn=$role_arn"
         } >> "$GITHUB_OUTPUT"
 
-    - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v2
+    - uses: NerdIT-Tech/actions/.github/actions/terraform-init-s3@terraform-init-s3/v2
       with:
         tofu-version: ${{ steps.setup.outputs.tofu-version }}
         role-to-assume: ${{ steps.setup.outputs.role-arn }}

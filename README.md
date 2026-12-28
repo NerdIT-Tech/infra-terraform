@@ -287,7 +287,7 @@ The workflows under `.github/workflows/`, plus Dependabot. Most of the
 underlying logic — the composite actions `terraform-pr.yml`/
 `terraform-apply.yml` call, and the reusable `workflow_call` workflows
 `conventional-commits.yml`/`yaml-lint.yml`/`actionlint.yml` call — lives in
-[`NerdIT-Tech/.github`](https://github.com/NerdIT-Tech/.github), pinned by
+[`NerdIT-Tech/actions`](https://github.com/NerdIT-Tech/actions), pinned by
 version tag (or commit SHA where no tag exists yet); see
 [ADR-0007](docs/adr/0007-shared-composite-actions.md) for
 why and what stayed local (`.github/actions/semantic-pull-request` and
