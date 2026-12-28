@@ -191,6 +191,120 @@ run "policy_review_count_and_checks_override" {
   }
 }
 
+# Status check settings (ADR-0005). Each profile requires an up-to-date branch
+# and accepts a check from any app. The runs turn on protection because
+# adopted_legacy has none, and set checks because only terraform_iac has any.
+run "status_checks_strict_from_any_app_by_default_standard" {
+  command = plan
+
+  variables {
+    profile = "standard"
+    policy = {
+      enable_branch_protection = true
+      required_status_checks   = ["Plan", "Lint"]
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == true &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check) == 2 &&
+      alltrue([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.integration_id == null])
+    )
+    error_message = "standard must require up-to-date branches and accept a check from any app by default"
+  }
+}
+
+run "status_checks_strict_from_any_app_by_default_adopted_legacy" {
+  command = plan
+
+  variables {
+    profile = "adopted_legacy"
+    policy = {
+      enable_branch_protection = true
+      required_status_checks   = ["Plan", "Lint"]
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == true &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check) == 2 &&
+      alltrue([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.integration_id == null])
+    )
+    error_message = "adopted_legacy must require up-to-date branches and accept a check from any app by default"
+  }
+}
+
+run "status_checks_strict_from_any_app_by_default_terraform_iac" {
+  command = plan
+
+  variables {
+    profile = "terraform_iac"
+    policy = {
+      enable_branch_protection = true
+      required_status_checks   = ["Plan", "Lint"]
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository_ruleset.default[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == true &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check) == 2 &&
+      alltrue([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.integration_id == null])
+    )
+    error_message = "terraform_iac must require up-to-date branches and accept a check from any app by default"
+  }
+}
+
+run "strict_status_checks_can_be_turned_off" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks        = ["Plan"]
+      strict_required_status_checks = false
+    }
+  }
+
+  assert {
+    condition     = github_repository_ruleset.default[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == false
+    error_message = "policy.strict_required_status_checks = false must turn off the up-to-date requirement"
+  }
+}
+
+# 15368 is the GitHub Actions app.
+run "integration_id_applies_to_every_required_check" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks                = ["Plan", "Lint"]
+      required_status_checks_integration_id = 15368
+    }
+  }
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check) == 2 &&
+      alltrue([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.integration_id == 15368]) &&
+      github_repository_ruleset.default[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == true
+    )
+    error_message = "policy.required_status_checks_integration_id must apply to every required check and leave strict on"
+  }
+}
+
+# The provider treats 0 as unset, which would accept a check from any app.
+run "zero_integration_id_rejected" {
+  command = plan
+
+  variables {
+    policy = { required_status_checks_integration_id = 0 }
+  }
+
+  expect_failures = [var.policy]
+}
+
 run "unknown_profile_rejected" {
   command = plan
 
@@ -489,6 +603,7 @@ run "null_arguments_use_defaults" {
     topics                     = null
     has_issues                 = null
     enable_pages               = null
+    pages_source               = null
     vulnerability_alerts       = null
     default_branch             = null
     require_code_owner_reviews = null
@@ -537,4 +652,48 @@ run "null_arguments_use_defaults" {
     )
     error_message = "null environments, actions_variables, and ci must create nothing"
   }
+}
+
+run "pages_builds_from_a_workflow_by_default" {
+  command = plan
+
+  variables {
+    enable_pages = true
+  }
+
+  assert {
+    condition = (
+      github_repository_pages.this[0].build_type == "workflow" &&
+      length(github_repository_pages.this[0].source) == 0
+    )
+    error_message = "enable_pages alone must plan a workflow-built site with no branch source"
+  }
+}
+
+run "pages_publishes_from_a_branch" {
+  command = plan
+
+  variables {
+    enable_pages = true
+    pages_source = { branch = "gh-pages" }
+  }
+
+  assert {
+    condition = (
+      github_repository_pages.this[0].build_type == "legacy" &&
+      github_repository_pages.this[0].source[0].branch == "gh-pages" &&
+      github_repository_pages.this[0].source[0].path == "/"
+    )
+    error_message = "pages_source must plan a branch-published site, from the root path by default"
+  }
+}
+
+run "pages_source_needs_pages_enabled" {
+  command = plan
+
+  variables {
+    pages_source = { branch = "gh-pages" }
+  }
+
+  expect_failures = [var.pages_source]
 }

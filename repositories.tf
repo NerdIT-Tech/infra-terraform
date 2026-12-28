@@ -94,17 +94,7 @@ locals {
         required_approving_review_count = 0
       }
 
-      # enable_pages is temporarily disabled: the Terraform GitHub App (ADR-0001)
-      # doesn't have the Pages repository permission, so `terraform apply` fails
-      # with "403 Resource not accessible by integration" on every run until
-      # someone with admin access widens the App's permissions on GitHub's side
-      # (ADR-0001's consequence: "the two have to be kept in sync manually since
-      # the App's grants aren't themselves managed by this Terraform"). Re-enable
-      # once that's done -- website/ still ships the docs.yml workflow that needs
-      # Pages source set to "GitHub Actions" to publish (#63).
-      enable_pages = false
-      # (no-op comment: forces a fresh CI plan against current state, since
-      # main's terraform-apply.yml run for #64 failed partway through)
+      enable_pages = true
 
       environments = {
         github-pages = { deployment_branches = { patterns = ["main"] } }
@@ -130,6 +120,9 @@ locals {
       profile     = "adopted_legacy"
       visibility  = "public"
       topics      = ["linux", "package-manager", "apt", "yum", "apk", "github-pages"]
+
+      enable_pages = true
+      pages_source = { branch = "gh-pages" }
 
       environments = {
         github-pages = { deployment_branches = { patterns = ["gh-pages"] } }
@@ -170,8 +163,14 @@ locals {
       description = "The software factory: agent workflows that turn triaged issues into reviewed pull requests, shared across NerdIT-Tech repositories."
       visibility  = "public"
       topics      = ["infrastructure", "software-factory"]
+      # The check names are the job names in that repo's ci workflow. No guard
+      # here reads another repo's workflows, so a test there pins the names.
+      # Not strict: main runs the full checks on every push instead.
       policy = {
-        auto_init = false # History arrives by push, so no initial commit.
+        auto_init                             = false # History arrives by push, so no initial commit.
+        required_status_checks                = ["Typecheck and test", "Mutation score", "Skill pins"]
+        strict_required_status_checks         = false
+        required_status_checks_integration_id = 15368 # GitHub Actions
       }
 
       environments = {
@@ -241,6 +240,14 @@ locals {
           reviewer_users      = [64753032] # michaeldcanady
           deployment_branches = { patterns = ["main"] }
         }
+        # The exception to the reviewer rule above (gitops ADR 0010): the daily
+        # scheduled Drift check runs only reviewed code on main, so an approval
+        # would only be a reminder to click. Branch protection on main is the
+        # only guard on the root credentials here. No AWS role trusts it: the
+        # Drift check reads no Terraform state.
+        homelab-drift = {
+          deployment_branches = { patterns = ["main"] }
+        }
       }
     }
 
@@ -276,7 +283,7 @@ locals {
   # misspelled argument that lookup() below would otherwise ignore.
   repository_arguments = [
     "profile", "description", "visibility", "homepage_url", "topics",
-    "has_issues", "enable_pages", "gitignore_template", "license_template",
+    "has_issues", "enable_pages", "pages_source", "gitignore_template", "license_template",
     "vulnerability_alerts", "default_branch", "require_code_owner_reviews",
     "enforce_admins", "require_signed_commits", "policy", "ci", "environments",
     "actions_variables",
@@ -301,6 +308,7 @@ module "repository" {
   topics                     = lookup(each.value, "topics", null)
   has_issues                 = lookup(each.value, "has_issues", null)
   enable_pages               = lookup(each.value, "enable_pages", null)
+  pages_source               = lookup(each.value, "pages_source", null)
   gitignore_template         = lookup(each.value, "gitignore_template", null)
   license_template           = lookup(each.value, "license_template", null)
   vulnerability_alerts       = lookup(each.value, "vulnerability_alerts", null)
