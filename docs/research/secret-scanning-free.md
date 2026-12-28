@@ -206,9 +206,10 @@ base64 blob has no `-----BEGIN ... PRIVATE KEY-----` header, so the PEM
 patterns can't match it even on a paid plan. Push protection could catch only
 the raw `.pem` file if someone commits it, and only on a paid plan.
 
-Push protection for users, which is on by default for each GitHub.com
-account, doesn't change this answer. It blocks the same supported patterns
-when you push to a public repository.
+Push protection for users is on by default for each GitHub.com account and
+blocks pushes to public repositories. It is a per-account setting, so
+Terraform can't manage it, and this research didn't confirm which patterns it
+covers. Don't count on it for this key.
 
 As #272 says, another check is the only layer that covers this key. That
 check needs to match both the raw PEM and its base64 form. This repository's
@@ -221,7 +222,6 @@ gitleaks check runs and whether its rules match the base64 form.
   because the token used for this research lacks admin access. The first plan
   with the change shows them.
 - The docs don't say whether the API returns `advanced_security` for a public
-  repository. If the first plan shows `- advanced_security`, add
-  `security_and_analysis[0].advanced_security` handling. The nested path can't
-  go in `ignore_changes`, so the fix may need an explicit test of the plan
-  output.
+  repository. If the first plan shows `- advanced_security`, #272 needs a fix
+  before it merges, because its acceptance criteria allow only the two
+  settings to change.
