@@ -22,7 +22,8 @@ PREDICATE = chk.repo_contract.filter_patterns(ROOT / chk.DEFAULT_FILTER)
 # (apply paths, expected uncovered)
 SUBSET_CASES = [
     (["**.tf", ".terraform.lock.hcl"], []),
-    (["**.tf", ".terraform.lock.hcl", ".github/workflows/terraform-apply.yml"], []),
+    (["**.tf", ".terraform.lock.hcl", ".github/workflows/terraform-apply.yml"],
+     [".github/workflows/terraform-apply.yml"]),  # an apply trigger with no plan
     ([".tflint.hcl"], []),
     (["**.tfvars"], ["**.tfvars"]),
     (["**.tf", "scripts/x.sh"], ["scripts/x.sh"]),

@@ -19,6 +19,8 @@
   `on.push.paths`, so every PR that triggers an apply was planned. Both list
   `.terraform-version` and `.github/actions/terraform-job/**`, because they
   change how every plan and apply runs (ADR-0007).
+- Neither lists `terraform-apply.yml` itself. A PR that changes only a
+  workflow, including the apply workflow, doesn't plan and doesn't apply.
 - Concurrency: applies share group `terraform-apply` and are never
   cancelled. PR plans use `terraform-plan-<ref>` and cancel stale runs.
   Drift uses `terraform-drift`. Apply waits up to 5 minutes for the S3 lock.
@@ -38,6 +40,12 @@ the gap between what was reviewed and what is applied.
 - **Path-filter the PR workflow:** a required check that doesn't run blocks
   the merge forever.
 - **One concurrency group for everything:** a push cancels a running apply.
+- **Trigger an apply when `terraform-apply.yml` changes:** the PR plan runs
+  `terraform-pr.yml`, not the edited apply workflow, so it tests nothing
+  about the change. It also turned every action version bump into a
+  production apply that needs the plan lock and an approval. Dependabot
+  opens most of those PRs, and its runs can't read the GitHub App key
+  (#303), so their plans couldn't pass at all.
 
 ## Tripwires
 
@@ -50,6 +58,11 @@ the gap between what was reviewed and what is applied.
   too, so never set that on a repo that reuses PR plans.
 - A stale-plan apply failure is fixed with a `workflow_dispatch` of
   `terraform-apply.yml`.
+- A change to `terraform-apply.yml` first runs at the next Terraform
+  merge. If that apply breaks, check the workflow change first.
+  Don't add the file back to `on.push.paths`: the `guards` workflow then
+  requires it in the filter, and every PR that edits it plans and applies
+  again.
 - Adding an apply path without covering it in the filter fails the
   `guards` workflow (`.github/scripts/check-terraform-paths.py`).
 - `.github/scripts/terraform_changed.py` is the only reader of the filter
