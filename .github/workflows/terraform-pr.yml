@@ -124,7 +124,7 @@ jobs:
       # The check action writes the text ("No plan yet", or "locked by #N").
       - name: Comment why there is no plan
         if: steps.lock.outputs.may-plan == 'false'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: terraform-plan
           message: ${{ steps.lock.outputs.message }}
