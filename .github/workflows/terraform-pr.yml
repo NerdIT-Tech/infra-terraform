@@ -39,10 +39,10 @@ jobs:
 
       # The plan job gets the version from the terraform-job action, which
       # reads the same file. This job has no AWS role, so it reads it here.
-      - name: Read the Terraform version
-        id: tf-version
+      - name: Read the OpenTofu version
+        id: tofu-version
         if: steps.tf-changed.outputs.terraform == 'true'
-        run: echo "version=$(tr -d '[:space:]' < .terraform-version)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(tr -d '[:space:]' < .opentofu-version)" >> "$GITHUB_OUTPUT"
 
       # Composite actions below are pinned to NerdIT-Tech/.github's floating
       # major-version tags (its own convention -- see its
@@ -54,7 +54,7 @@ jobs:
       # exception is ./.github/actions/terraform-job in the plan job, which
       # wires this repo's own variables and secret (ADR-0007).
       #
-      # terraform-lint-scan/v1 (>= the terraform-lint-scan/v1.0.1 fix)
+      # terraform-lint-scan (since the terraform-lint-scan/v1.0.1 fix)
       # references its own sibling actions (terraform-fmt, terraform-init,
       # terraform-validate, tflint) fully-qualified against NerdIT-Tech/.github
       # instead of ./-relative, so none of those four need a local copy here
@@ -62,10 +62,10 @@ jobs:
       # resolves against the top-level caller's checkout, not the repo that
       # hosts the composite action, and why that briefly required keeping
       # local copies of all four (NerdIT-Tech/.github#36).
-      - uses: NerdIT-Tech/.github/.github/actions/terraform-lint-scan@terraform-lint-scan/v1
+      - uses: NerdIT-Tech/.github/.github/actions/terraform-lint-scan@terraform-lint-scan/v2
         if: steps.tf-changed.outputs.terraform == 'true'
         with:
-          terraform-version: ${{ steps.tf-version.outputs.version }}
+          tofu-version: ${{ steps.tofu-version.outputs.version }}
 
   plan:
     name: Plan
@@ -140,7 +140,7 @@ jobs:
       - id: plan
         if: steps.lock.outputs.may-plan == 'true'
         timeout-minutes: 5
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v2
 
       # Only run when a lock could have been taken (i.e. a real plan step
       # ran). On a skipped/no-op plan nothing was ever locked, and the normal
@@ -148,7 +148,7 @@ jobs:
       # native lock (ADR-0003) -- this only matters for a plan step that was
       # killed by cancellation or the timeout above.
       #
-      # Skipped when the plan succeeded: terraform already released its lock,
+      # Skipped when the plan succeeded: OpenTofu already released its lock,
       # and with plans no longer serialized behind applies the object may now
       # be an apply's lock (ADR-0002).
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
@@ -167,7 +167,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PLAN_FILE: ${{ steps.plan.outputs.out-file }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: terraform show -json "$PLAN_FILE" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
+        run: tofu show -json "$PLAN_FILE" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
 
       # Saved so a merge of this PR can apply exactly what was reviewed
       # here instead of re-planning after merge (see terraform-apply.yml).

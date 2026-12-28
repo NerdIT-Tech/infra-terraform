@@ -1,9 +1,9 @@
 name: Terraform job setup
 description: >-
   Sets up a job that runs Terraform against this repo's state: installs the
-  Terraform version in .terraform-version, exports the GitHub App
+  OpenTofu version in .opentofu-version, exports the GitHub App
   credentials and TF_VAR_state_bucket_name for later steps, assumes the plan
-  or apply AWS role, and runs `terraform init` against the S3 backend through
+  or apply AWS role, and runs `tofu init` against the S3 backend through
   NerdIT-Tech/.github's terraform-init-s3. Run it after actions/checkout.
   Local, not upstream, because it wires this repo's own variables and
   secret (ADR-0007).
@@ -28,9 +28,9 @@ inputs:
     required: true
 
 outputs:
-  terraform-version:
-    description: The Terraform version read from .terraform-version.
-    value: ${{ steps.setup.outputs.terraform-version }}
+  tofu-version:
+    description: The OpenTofu version read from .opentofu-version.
+    value: ${{ steps.setup.outputs.tofu-version }}
 
 runs:
   using: composite
@@ -58,9 +58,9 @@ runs:
           *) echo "::error::role must be plan or apply, not '$ROLE'."; exit 1 ;;
         esac
 
-        version="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/.terraform-version")"
+        version="$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/.opentofu-version")"
         if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error file=.terraform-version::Expected an exact Terraform version such as 1.10.5, not '$version'."
+          echo "::error file=.opentofu-version::Expected an exact OpenTofu version such as 1.13.13, not '$version'."
           exit 1
         fi
 
@@ -76,13 +76,13 @@ runs:
         } >> "$GITHUB_ENV"
 
         {
-          echo "terraform-version=$version"
+          echo "tofu-version=$version"
           echo "role-arn=$role_arn"
         } >> "$GITHUB_OUTPUT"
 
-    - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v1
+    - uses: NerdIT-Tech/.github/.github/actions/terraform-init-s3@terraform-init-s3/v2
       with:
-        terraform-version: ${{ steps.setup.outputs.terraform-version }}
+        tofu-version: ${{ steps.setup.outputs.tofu-version }}
         role-to-assume: ${{ steps.setup.outputs.role-arn }}
         aws-region: ${{ fromJSON(inputs.vars).AWS_REGION }}
         state-bucket: ${{ fromJSON(inputs.vars).TF_STATE_BUCKET }}
