@@ -297,8 +297,8 @@ matching AWS role, and runs `terraform init`. To upgrade Terraform, change
 `.terraform-version`; it must name an exact version within `versions.tf`'s
 `required_version`. Local runs with `tfenv` or `tfswitch` read the same file.
 
-- **`terraform-pr.yml`** — runs on every pull request that touches `*.tf`
-  files: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a
+- **`terraform-pr.yml`** — runs on every pull request, and skips the work
+  when no Terraform-related file changed: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a
   read-only `terraform plan` posted/updated as a sticky PR comment and
   uploaded as a `tfplan` build artifact. Assumes the read-only AWS role, so
   it can never write state. It plans only while the PR holds the plan lock;
@@ -328,16 +328,16 @@ matching AWS role, and runs `terraform init`. To upgrade Terraform, change
   - `cleanup-pr-comment` deletes the sticky plan comment from the PR once
     a merge-triggered apply succeeds
     ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
-- **`guards.yml`** — on PRs that touch the files they read, runs the
+- **`guards.yml`** — on every PR, runs the
   `.github/scripts` unit tests and the guard scripts. The guards check that
   the repo's files agree with each other: infra-terraform's own role trust
   matches `terraform-apply.yml`
-  ([ADR-0004](docs/adr/0004-ci-role-trust.md)), required status checks
-  match workflow job names, and apply paths stay inside the
+  ([ADR-0004](docs/adr/0004-ci-role-trust.md)), the module profiles' required
+  status checks match workflow job names, and apply paths stay inside the
   Terraform-changed filter ([ADR-0002](docs/adr/0002-plan-gated-apply.md)).
   Each guard reads the files through one model,
-  `.github/scripts/repo_contract.py`. Its job isn't a required check, so
-  the path filter can't leave a PR unmergeable.
+  `.github/scripts/repo_contract.py`. Its job is a required check, so it
+  has no path filter: a required check that never starts blocks the merge.
 - **`conventional-commits.yml`** — lints the PR title (only) against
   [Conventional Commits](https://www.conventionalcommits.org/)
   ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)).
@@ -399,8 +399,8 @@ In the repo's **Settings**:
    setting the `github_repository` resource doesn't expose, so it stays a
    manual one-time step even though the merge-method toggles below don't.
 
-Everything else — branch protection requiring the `Plan` and `Lint PR
-title` status checks, "Require branches to be up to date before merging",
+Everything else — branch protection and its required status checks,
+"Require branches to be up to date before merging",
 and the squash-only merge-method toggles — is itself Terraform-managed via
 the `"infra-terraform"` entry in `repositories.tf`, the same as every
 other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
