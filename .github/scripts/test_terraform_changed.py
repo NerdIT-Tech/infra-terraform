@@ -61,7 +61,7 @@ PREDICATE_CASES = [
     (["modules/x/y.tf"], True),
     ([".terraform.lock.hcl"], True),
     ([".tflint.hcl"], True),
-    ([".github/workflows/terraform-apply.yml"], True),
+    ([".github/workflows/terraform-apply.yml"], False),
     ([".github/workflows/terraform-pr.yml"], False),
     ([".github/workflows/terraform-plan-command.yml"], False),
     (["README.md", "docs/adr/0001.md"], False),

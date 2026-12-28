@@ -12,7 +12,8 @@ on:
       # touches it takes the plan lock, and an apply run is what releases it
       # (ADR-0010).
       - ".tflint.hcl"
-      - ".github/workflows/terraform-apply.yml"
+      # Not this file itself: a plan doesn't test a workflow change, and an
+      # edit to it alone has nothing to apply (ADR-0002).
       # The Terraform version and the job setup every plan and apply uses.
       - ".terraform-version"
       - ".github/actions/terraform-job/**"
