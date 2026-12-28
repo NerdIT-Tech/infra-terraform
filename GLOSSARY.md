@@ -1,5 +1,11 @@
 # Glossary
 
+**Terraform**
+The configuration language, and the name for what this repo builds with it: the configuration, the workflows, the GitHub App, and the commit scope. It doesn't name the tool that runs the configuration.
+
+**OpenTofu**
+The command-line tool that plans and applies the Terraform configuration. Its command is `tofu`.
+
 **Plan lock**
 The single claim that lets one Terraform-changing PR have a live plan at a time. While it is held, every other Terraform-changing PR is blocked from planning.
 

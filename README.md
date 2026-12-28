@@ -131,8 +131,8 @@ repo's normal state, so every PR plan shows drift or changes to it. But CI's
 apply role deliberately has no permission to change any of it
 ([ADR-0003](docs/adr/0003-state-and-trust-root.md)): a PR that
 changes those resources will plan fine and then fail at apply with
-`AccessDenied`. Land such a change by running `terraform apply` locally, with
-admin credentials, against this same backend (`terraform init` with the
+`AccessDenied`. Land such a change by running `tofu apply` locally, with
+admin credentials, against this same backend (`tofu init` with the
 flags above), after the PR is reviewed. The bucket also has
 `prevent_destroy = true`, so a plan that would delete or replace it errors
 out.
@@ -162,6 +162,10 @@ token ([ADR-0001](docs/adr/0001-github-app-auth.md)).
 
 ### Running Terraform locally
 
+OpenTofu (`tofu`) runs this configuration, not the `terraform` CLI, which
+stops with "Unsupported block type"
+([ADR-0013](docs/adr/0013-opentofu.md)). The devcontainer installs it.
+
 The provider reads GitHub App credentials from the environment — they're
 never written into `.tf`, `.tfvars`, or state:
 
@@ -172,14 +176,14 @@ export GITHUB_APP_INSTALLATION_ID="..."
 # (matches how the provider expects the CI secret's decoded content too).
 export GITHUB_APP_PEM_FILE="$(awk 'BEGIN{ORS="\\n"} {print}' /path/to/private-key.pem)"
 
-terraform init
-terraform plan
+tofu init
+tofu plan
 ```
 
 ## State
 
 State lives in an S3 bucket, locked natively via S3's conditional-write
-locking (`use_lockfile`, Terraform >= 1.10 — see `required_version` in
+locking (`use_lockfile`, OpenTofu >= 1.10 — see `required_version` in
 `versions.tf`) ([ADR-0003](docs/adr/0003-state-and-trust-root.md)). The bucket
 and this repo's *own* AWS IAM role pair are defined in
 [`trust-root.tf`](trust-root.tf), in this same config and state
@@ -190,10 +194,10 @@ Terraform-consuming repo's role pair is created by this repo's own CI ([ADR-0004
 
 `versions.tf`'s `backend "s3" {}` block is empty on purpose: bucket/region
 are account-specific values supplied via `-backend-config` at
-`terraform init` time, not hardcoded. Locally:
+`tofu init` time, not hardcoded. Locally:
 
 ```sh
-terraform init \
+tofu init \
   -backend-config="bucket=<TF_STATE_BUCKET>" \
   -backend-config="key=terraform.tfstate" \
   -backend-config="region=<AWS_REGION>" \
@@ -212,11 +216,11 @@ assuming one of two IAM roles defined in `trust-root.tf`:
 ### One-time AWS setup
 
 1. Run the first apply by hand with admin AWS credentials, on local state:
-   `terraform apply -target=aws_s3_bucket.terraform_state -target=aws_iam_openid_connect_provider.github_actions`
-   then a full `terraform apply` (needs `TF_VAR_state_bucket_name` and the
+   `tofu apply -target=aws_s3_bucket.terraform_state -target=aws_iam_openid_connect_provider.github_actions`
+   then a full `tofu apply` (needs `TF_VAR_state_bucket_name` and the
    GitHub App env vars, see Authentication). This creates the bucket, the
    OIDC provider and this repo's role pair. Then add the empty `backend "s3"
-   {}` init flags below and run `terraform init -migrate-state` to move
+   {}` init flags below and run `tofu init -migrate-state` to move
    that local state into the bucket it just created. (Only needed for a
    brand-new account; the live account is already migrated.)
 2. Note the outputs: `state_bucket` and `infra_terraform_role_arns`.
@@ -253,7 +257,7 @@ Set it up once, in this order:
    set a console password and assign an MFA device.
 3. Sign in to the console as `operator`, with the password and MFA code.
 4. Open the `switch_role_url` from the `read_only_access` output
-   (`terraform output read_only_access`), and choose **Switch Role**.
+   (`tofu output read_only_access`), and choose **Switch Role**.
 
 After setup, repeat only steps 3 and 4. Sessions in the role last one hour.
 
@@ -291,15 +295,16 @@ why and what stayed local (`.github/actions/semantic-pull-request` and
 
 Every job that runs Terraform against state starts with the local
 `.github/actions/terraform-job` action. Given `role: plan` or `role: apply`,
-it installs the version in `.terraform-version`, exports the GitHub App
+it installs the version in `.opentofu-version`, exports the GitHub App
 credentials and `TF_VAR_state_bucket_name` to later steps, assumes the
-matching AWS role, and runs `terraform init`. To upgrade Terraform, change
-`.terraform-version`; it must name an exact version within `versions.tf`'s
-`required_version`. Local runs with `tfenv` or `tfswitch` read the same file.
+matching AWS role, and runs `tofu init`. To upgrade OpenTofu, change
+`.opentofu-version`, which must name an exact version within `versions.tf`'s
+`required_version`, and the `opentofu` feature's version in
+`.devcontainer/devcontainer.json`. Local runs with `tenv` or `tofuenv` read the same file.
 
 - **`terraform-pr.yml`** — runs on every pull request, and skips the work
   when no Terraform-related file changed: `fmt -check`, `validate`, TFLint, a Trivy config scan, then a
-  read-only `terraform plan` posted/updated as a sticky PR comment and
+  read-only `tofu plan` posted/updated as a sticky PR comment and
   uploaded as a `tfplan` build artifact. Assumes the read-only AWS role, so
   it can never write state. It plans only while the PR holds the plan lock;
   otherwise `Plan` fails and the sticky comment says why (see
@@ -404,9 +409,9 @@ Everything else — branch protection and its required status checks,
 and the squash-only merge-method toggles — is itself Terraform-managed via
 the `"infra-terraform"` entry in `repositories.tf`, the same as every
 other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
-It takes effect on this repo's own first `terraform apply`, not a manual
+It takes effect on this repo's own first `tofu apply`, not a manual
 Settings step.
 
 Once the first apply has run and the variables above are set, no further setup
-is needed — the first `terraform apply` against the new backend starts from
+is needed — the first `tofu apply` against the new backend starts from
 an empty state and creates everything (including this repo's own settings).

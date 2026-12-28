@@ -23,7 +23,7 @@ body:
     id: plan-output
     attributes:
       label: Relevant plan/apply output
-      description: Paste the relevant `terraform plan`/`apply` output or CI log, if any.
+      description: Paste the relevant `tofu plan`/`apply` output or CI log, if any.
       render: shell
     validations:
       required: false

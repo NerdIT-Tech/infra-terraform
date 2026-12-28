@@ -14,8 +14,8 @@ on:
       - ".tflint.hcl"
       # Not this file itself: a plan doesn't test a workflow change, and an
       # edit to it alone has nothing to apply (ADR-0002).
-      # The Terraform version and the job setup every plan and apply uses.
-      - ".terraform-version"
+      # The OpenTofu version and the job setup every plan and apply uses.
+      - ".opentofu-version"
       - ".github/actions/terraform-job/**"
   workflow_dispatch: {}
 
@@ -84,7 +84,7 @@ jobs:
         # fails fast instead of sitting on the `terraform-apply`
         # concurrency group and blocking every later apply behind it.
         timeout-minutes: 15
-        uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v1
+        uses: NerdIT-Tech/.github/.github/actions/terraform-plan@terraform-plan/v2
         with:
           out-file: ${{ env.TF_PLAN_FILE }}
 
@@ -93,7 +93,7 @@ jobs:
       # (ADR-0003), leaving the `.tflock` object behind and blocking every
       # later plan/apply. `always()` so this runs on that path too; a
       # normal success/failure already released the lock as part of
-      # terraform's own exit, so this is a harmless no-op then. Runs
+      # OpenTofu's own exit, so this is a harmless no-op then. Runs
       # unconditionally -- on the reuse path no lock was ever taken, so
       # this is just a no-op there.
       - uses: NerdIT-Tech/.github/.github/actions/terraform-release-lock@terraform-release-lock/v1
@@ -146,12 +146,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.plan.outputs.pr-number }}
-        run: terraform show -json "${{ env.TF_PLAN_FILE }}" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
+        run: tofu show -json "${{ env.TF_PLAN_FILE }}" | python3 .github/scripts/check-no-destroy.py --plan - --pr "$PR_NUMBER"
 
-      - name: terraform apply
+      - name: tofu apply
         # -lock-timeout: a PR plan or drift check may briefly hold the S3 lock
         # now that they no longer queue behind applies (ADR-0002).
-        run: terraform apply -input=false -lock-timeout=5m -auto-approve ${{ env.TF_PLAN_FILE }}
+        run: tofu apply -input=false -lock-timeout=5m -auto-approve ${{ env.TF_PLAN_FILE }}
 
       # Success-only on purpose (ADR-0010): a failed or rejected apply leaves
       # main and live state diverged, so the merged PR keeps the plan lock

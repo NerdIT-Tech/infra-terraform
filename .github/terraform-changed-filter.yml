@@ -19,7 +19,7 @@ terraform:
   - "**.tf"
   - ".terraform.lock.hcl"
   - ".tflint.hcl"
-  # The Terraform version and the setup every plan and apply job runs
-  # (ADR-0007). A change to either changes what Terraform runs.
-  - ".terraform-version"
+  # The OpenTofu version and the setup every plan and apply job runs
+  # (ADR-0007). A change to either changes how every plan runs.
+  - ".opentofu-version"
   - ".github/actions/terraform-job/**"
