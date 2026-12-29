@@ -20,7 +20,8 @@ run "standard_is_default" {
       github_repository.this.allow_squash_merge == true &&
       github_repository.this.allow_merge_commit == false &&
       github_repository.this.allow_rebase_merge == false &&
-      github_repository.this.delete_branch_on_merge == true
+      github_repository.this.delete_branch_on_merge == true &&
+      github_repository.this.squash_merge_commit_title == "COMMIT_OR_PR_TITLE"
     )
     error_message = "standard profile repository settings changed"
   }
@@ -50,7 +51,8 @@ run "adopted_legacy" {
       github_repository.this.allow_squash_merge == true &&
       github_repository.this.allow_merge_commit == true &&
       github_repository.this.allow_rebase_merge == true &&
-      github_repository.this.delete_branch_on_merge == false
+      github_repository.this.delete_branch_on_merge == false &&
+      github_repository.this.squash_merge_commit_title == "COMMIT_OR_PR_TITLE"
     )
     error_message = "adopted_legacy profile repository settings changed"
   }
@@ -74,7 +76,8 @@ run "terraform_iac" {
       github_repository.this.allow_squash_merge == true &&
       github_repository.this.allow_merge_commit == false &&
       github_repository.this.allow_rebase_merge == false &&
-      github_repository.this.delete_branch_on_merge == true
+      github_repository.this.delete_branch_on_merge == true &&
+      github_repository.this.squash_merge_commit_title == "COMMIT_OR_PR_TITLE"
     )
     error_message = "terraform_iac profile repository settings changed"
   }
@@ -300,6 +303,31 @@ run "zero_integration_id_rejected" {
 
   variables {
     policy = { required_status_checks_integration_id = 0 }
+  }
+
+  expect_failures = [var.policy]
+}
+
+# Squash title (ADR-0009). COMMIT_OR_PR_TITLE is GitHub's default: a pull
+# request with one commit uses that commit's message, which nothing lints.
+run "squash_title_can_be_the_pr_title" {
+  command = plan
+
+  variables {
+    policy = { squash_merge_commit_title = "PR_TITLE" }
+  }
+
+  assert {
+    condition     = github_repository.this.squash_merge_commit_title == "PR_TITLE"
+    error_message = "policy.squash_merge_commit_title must reach the repository"
+  }
+}
+
+run "invalid_squash_title_rejected" {
+  command = plan
+
+  variables {
+    policy = { squash_merge_commit_title = "PR_BODY" }
   }
 
   expect_failures = [var.policy]

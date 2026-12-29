@@ -138,7 +138,7 @@ variable "policy" {
   description = <<-EOT
     Per-repository overrides of the profile's policy defaults (ADR-0005). Set
     only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The fourteen knobs
+    profile value. Unknown attributes are rejected by the type. The fifteen knobs
     and their profile values are in local.profiles (main.tf):
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
@@ -149,6 +149,11 @@ variable "policy" {
       allow_merge_commit              bool         allow merge commits
       allow_rebase_merge              bool         allow rebase merges
       allow_auto_merge                bool         allow `gh pr merge --auto`
+      squash_merge_commit_title       string       default title of a squash
+                                                   commit: PR_TITLE, or
+                                                   COMMIT_OR_PR_TITLE to use the
+                                                   commit's message when the pull
+                                                   request has one commit (ADR-0009)
       delete_branch_on_merge          bool         delete head branches after merge
       enable_branch_protection        bool         protect the default branch
       required_approving_review_count number       approving reviews required
@@ -175,6 +180,7 @@ variable "policy" {
     allow_merge_commit                    = optional(bool)
     allow_rebase_merge                    = optional(bool)
     allow_auto_merge                      = optional(bool)
+    squash_merge_commit_title             = optional(string)
     delete_branch_on_merge                = optional(bool)
     enable_branch_protection              = optional(bool)
     required_approving_review_count       = optional(number)
@@ -195,6 +201,11 @@ variable "policy" {
   validation {
     condition     = var.policy.required_status_checks_integration_id == null ? true : var.policy.required_status_checks_integration_id >= 1 && var.policy.required_status_checks_integration_id == floor(var.policy.required_status_checks_integration_id)
     error_message = "policy.required_status_checks_integration_id must be a positive integer."
+  }
+
+  validation {
+    condition     = var.policy.squash_merge_commit_title == null ? true : contains(["PR_TITLE", "COMMIT_OR_PR_TITLE"], var.policy.squash_merge_commit_title)
+    error_message = "policy.squash_merge_commit_title must be PR_TITLE or COMMIT_OR_PR_TITLE."
   }
 }
 

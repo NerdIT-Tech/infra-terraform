@@ -47,6 +47,7 @@ locals {
           "Check repo contract",
           "Format, validate, lint, scan",
         ]
+        squash_merge_commit_title = "PR_TITLE" # The linted title (ADR-0009).
       }
 
       # Live objects adopted by import (ADR-0005). Role ARNs come from the
@@ -183,6 +184,7 @@ locals {
         strict_required_status_checks         = false
         required_status_checks_integration_id = 15368 # GitHub Actions
         required_status_checks_no_bypass      = true
+        squash_merge_commit_title             = "PR_TITLE" # The linted title (ADR-0009).
       }
 
       environments = {
