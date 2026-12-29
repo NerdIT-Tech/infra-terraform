@@ -32,8 +32,6 @@ wrong or missing release.
 - **Lint every commit:** punishes normal mid-review history.
 - **Merge commits or rebase merging:** no single canonical message to lint.
 - **Set the squash title by hand:** nothing reports a wrong value.
-  infra-terraform's was documented as the PR title but was
-  `COMMIT_OR_PR_TITLE` on Dec 29, 2026.
 - **`pull_request_target`:** GitHub blocks it by default on public repos, so
   the required check never completed. An Actions policy allowing it can't be
   managed in Terraform.
