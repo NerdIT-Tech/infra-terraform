@@ -167,7 +167,7 @@ locals {
       topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
 
       # The check names are job names in that repo's workflows. No guard here
-      # reads another repo's workflows, so nothing here checks the names. Each
+      # checks them, because the guards read only this repo's workflows. Each
       # "X / Y" name ends with the name of a job in NerdIT-Tech/actions. When a
       # workflow pin there moves, confirm that the job names still match.
       # Nobody can bypass these checks (ADR-0008), so a wrong name blocks every
