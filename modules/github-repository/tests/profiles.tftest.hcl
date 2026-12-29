@@ -444,6 +444,161 @@ run "enforce_admins_removes_bypass" {
   }
 }
 
+# Required checks that nobody can bypass (ADR-0008). A bypass covers a whole
+# ruleset, so the option moves the checks into a second ruleset without one.
+run "required_checks_share_the_bypassable_ruleset_by_default" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks = ["Plan", "Lint"]
+    }
+  }
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.required_checks) == 0 &&
+      length(github_repository_ruleset.default) == 1 &&
+      toset([for c in github_repository_ruleset.default[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint"]) &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1
+    )
+    error_message = "by default, one ruleset must hold the required checks and keep the admin bypass"
+  }
+}
+
+run "no_bypass_moves_required_checks_to_their_own_ruleset" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks           = ["Plan", "Lint"]
+      required_status_checks_no_bypass = true
+    }
+  }
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.required_checks) == 1 &&
+      github_repository_ruleset.required_checks[0].name == "main required checks" &&
+      github_repository_ruleset.required_checks[0].target == "branch" &&
+      github_repository_ruleset.required_checks[0].enforcement == "active" &&
+      github_repository_ruleset.required_checks[0].conditions[0].ref_name[0].include == tolist(["~DEFAULT_BRANCH"]) &&
+      length(github_repository_ruleset.required_checks[0].bypass_actors) == 0
+    )
+    error_message = "the option must plan an active ruleset on the default branch that nobody can bypass"
+  }
+
+  assert {
+    condition = (
+      toset([for c in github_repository_ruleset.required_checks[0].rules[0].required_status_checks[0].required_check : c.context]) == toset(["Plan", "Lint"]) &&
+      length(github_repository_ruleset.required_checks[0].rules[0].pull_request) == 0 &&
+      github_repository_ruleset.required_checks[0].rules[0].deletion != true &&
+      github_repository_ruleset.required_checks[0].rules[0].non_fast_forward != true &&
+      github_repository_ruleset.required_checks[0].rules[0].required_signatures != true
+    )
+    error_message = "the no-bypass ruleset must hold exactly the required checks and no other rule"
+  }
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.default) == 1 &&
+      github_repository_ruleset.default[0].name == "main" &&
+      length(github_repository_ruleset.default[0].rules[0].required_status_checks) == 0 &&
+      github_repository_ruleset.default[0].rules[0].pull_request[0].required_approving_review_count == 1 &&
+      github_repository_ruleset.default[0].rules[0].deletion == true &&
+      github_repository_ruleset.default[0].rules[0].non_fast_forward == true &&
+      github_repository_ruleset.default[0].rules[0].required_signatures == true &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 1 &&
+      github_repository_ruleset.default[0].bypass_actors[0].actor_type == "OrganizationAdmin"
+    )
+    error_message = "the default ruleset must hold no checks and keep its other rules, its review rule, and its admin bypass"
+  }
+}
+
+run "no_bypass_keeps_the_strict_flag_and_integration_id" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks                = ["Plan", "Lint"]
+      required_status_checks_no_bypass      = true
+      strict_required_status_checks         = false
+      required_status_checks_integration_id = 15368
+    }
+  }
+
+  assert {
+    condition = (
+      github_repository_ruleset.required_checks[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == false &&
+      length(github_repository_ruleset.required_checks[0].rules[0].required_status_checks[0].required_check) == 2 &&
+      alltrue([for c in github_repository_ruleset.required_checks[0].rules[0].required_status_checks[0].required_check : c.integration_id == 15368])
+    )
+    error_message = "the strict flag and the integration ID must follow the checks into the no-bypass ruleset"
+  }
+}
+
+run "no_bypass_requires_an_up_to_date_branch_by_default" {
+  command = plan
+
+  variables {
+    policy = {
+      required_status_checks           = ["Plan"]
+      required_status_checks_no_bypass = true
+    }
+  }
+
+  assert {
+    condition     = github_repository_ruleset.required_checks[0].rules[0].required_status_checks[0].strict_required_status_checks_policy == true
+    error_message = "the profile's strict flag must follow the checks into the no-bypass ruleset"
+  }
+}
+
+run "no_bypass_with_enforce_admins_leaves_no_bypass_anywhere" {
+  command = plan
+
+  variables {
+    enforce_admins = true
+    policy = {
+      required_status_checks           = ["Plan"]
+      required_status_checks_no_bypass = true
+    }
+  }
+
+  assert {
+    condition = (
+      length(github_repository_ruleset.default) == 1 &&
+      length(github_repository_ruleset.default[0].bypass_actors) == 0 &&
+      length(github_repository_ruleset.required_checks) == 1 &&
+      length(github_repository_ruleset.required_checks[0].bypass_actors) == 0
+    )
+    error_message = "with enforce_admins and the option both on, neither ruleset may have a bypass actor"
+  }
+}
+
+run "no_bypass_needs_required_checks" {
+  command = plan
+
+  variables {
+    policy = { required_status_checks_no_bypass = true }
+  }
+
+  expect_failures = [github_repository.this]
+}
+
+run "no_bypass_needs_branch_protection" {
+  command = plan
+
+  variables {
+    policy = {
+      enable_branch_protection         = false
+      required_status_checks           = ["Plan"]
+      required_status_checks_no_bypass = true
+    }
+  }
+
+  expect_failures = [github_repository.this]
+}
+
 # Environments and variables (ADR-0005) default to none.
 run "environments_and_variables_default_to_none" {
   command = plan

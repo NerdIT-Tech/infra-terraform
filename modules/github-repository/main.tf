@@ -18,6 +18,7 @@ locals {
       required_status_checks                = []
       strict_required_status_checks         = true
       required_status_checks_integration_id = null
+      required_status_checks_no_bypass      = false
     }
     adopted_legacy = {
       auto_init                             = false
@@ -33,6 +34,7 @@ locals {
       required_status_checks                = []
       strict_required_status_checks         = true
       required_status_checks_integration_id = null
+      required_status_checks_no_bypass      = false
     }
     # required_status_checks must equal workflow job names; checked offline by
     # .github/scripts/check-required-checks.py (ADR-0002).
@@ -50,6 +52,7 @@ locals {
       required_status_checks                = ["Plan", "Lint PR title / Lint PR title"]
       strict_required_status_checks         = true
       required_status_checks_integration_id = null
+      required_status_checks_no_bypass      = false
     }
   }
 
@@ -57,6 +60,14 @@ locals {
     local.profiles[var.profile],
     { for k, v in var.policy : k => v if v != null },
   )
+
+  # The required status checks rule, defined once because either ruleset can
+  # hold it.
+  required_checks_rule = {
+    contexts       = toset(local.effective.required_status_checks)
+    integration_id = local.effective.required_status_checks_integration_id
+    strict         = local.effective.strict_required_status_checks
+  }
 }
 
 resource "github_repository" "this" {
@@ -112,6 +123,13 @@ resource "github_repository" "this" {
       condition     = local.effective.auto_init || (var.gitignore_template == null && var.license_template == null)
       error_message = "gitignore_template and license_template can only be set when auto_init is true."
     }
+
+    # On the repository, not on a ruleset: a precondition on a resource with
+    # count = 0 never runs, and turning off branch protection plans no ruleset.
+    precondition {
+      condition     = !local.effective.required_status_checks_no_bypass || (local.effective.enable_branch_protection && length(local.required_checks_rule.contexts) > 0)
+      error_message = "policy.required_status_checks_no_bypass needs at least one required status check and enable_branch_protection = true. Without both, no check is enforced."
+    }
   }
 }
 
@@ -143,6 +161,16 @@ resource "github_repository_pages" "this" {
 # pull_request; status checks, strict flag, and integration ID ->
 # required_status_checks; enable flag -> count. enforce_admins = false keeps
 # the classic behavior of letting organization admins bypass.
+#
+# A bypass covers every rule in its ruleset, so there are two shapes
+# (ADR-0008):
+#
+# - required_status_checks_no_bypass = false: this ruleset holds every rule,
+#   and an admin who bypasses the review rule bypasses the checks too.
+# - required_status_checks_no_bypass = true: the checks move to the
+#   required_checks ruleset below, which never has a bypass. This ruleset
+#   keeps the other rules, and its admin bypass unless enforce_admins = true.
+#   GitHub applies both rulesets to a merge.
 resource "github_repository_ruleset" "default" {
   count = local.effective.enable_branch_protection ? 1 : 0
 
@@ -183,18 +211,52 @@ resource "github_repository_ruleset" "default" {
     }
 
     dynamic "required_status_checks" {
-      for_each = length(local.effective.required_status_checks) > 0 ? [1] : []
+      for_each = length(local.required_checks_rule.contexts) > 0 && !local.effective.required_status_checks_no_bypass ? [1] : []
 
       content {
-        strict_required_status_checks_policy = local.effective.strict_required_status_checks
+        strict_required_status_checks_policy = local.required_checks_rule.strict
 
         dynamic "required_check" {
-          for_each = toset(local.effective.required_status_checks)
+          for_each = local.required_checks_rule.contexts
 
           content {
             context        = required_check.value
-            integration_id = local.effective.required_status_checks_integration_id
+            integration_id = local.required_checks_rule.integration_id
           }
+        }
+      }
+    }
+  }
+}
+
+# The required status checks on their own, with no bypass_actors, so that nobody
+# can merge past them (ADR-0008). A precondition on github_repository.this
+# fails the plan when there are no checks to hold.
+resource "github_repository_ruleset" "required_checks" {
+  count = local.effective.enable_branch_protection && local.effective.required_status_checks_no_bypass ? 1 : 0
+
+  repository  = github_repository.this.name
+  name        = "${var.default_branch} required checks"
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    required_status_checks {
+      strict_required_status_checks_policy = local.required_checks_rule.strict
+
+      dynamic "required_check" {
+        for_each = local.required_checks_rule.contexts
+
+        content {
+          context        = required_check.value
+          integration_id = local.required_checks_rule.integration_id
         }
       }
     }

@@ -170,6 +170,8 @@ locals {
       # checks them, because the guards read only this repo's workflows. Each
       # "X / Y" name ends with the name of a job in NerdIT-Tech/actions. When a
       # workflow pin there moves, confirm that the job names still match.
+      # Nobody can bypass these checks (ADR-0008), so a wrong name blocks every
+      # merge there until this list changes.
       # Not strict: main runs the tests on every push instead.
       policy = {
         required_status_checks = [
@@ -180,6 +182,7 @@ locals {
         ]
         strict_required_status_checks         = false
         required_status_checks_integration_id = 15368 # GitHub Actions
+        required_status_checks_no_bypass      = true
       }
 
       environments = {
