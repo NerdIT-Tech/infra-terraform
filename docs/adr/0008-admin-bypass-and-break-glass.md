@@ -28,11 +28,9 @@ can't merge its own fix without a manual UI change first. Moving owner rights
 to an offline account keeps that recovery path while the daily account is
 bound by the required `Plan` check. The org's free plan has no custom roles.
 
-The two repos differ because infra-terraform deploys its own ruleset. If its
-pipeline breaks, it must still be able to merge its own fix.
-`devcontainer-features` doesn't deploy its ruleset, so a PR here can remove a
-broken check there. The review rule keeps its bypass because a sole maintainer
-can't approve their own PR.
+`devcontainer-features` differs because it doesn't deploy its own ruleset, so a
+PR here can remove a broken check there. Its review rule keeps the bypass
+because a sole maintainer can't approve their own PR.
 
 ## Rejected alternatives
 
