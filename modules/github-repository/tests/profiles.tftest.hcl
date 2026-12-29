@@ -511,7 +511,7 @@ run "no_bypass_moves_required_checks_to_their_own_ruleset" {
       length(github_repository_ruleset.default[0].bypass_actors) == 1 &&
       github_repository_ruleset.default[0].bypass_actors[0].actor_type == "OrganizationAdmin"
     )
-    error_message = "the existing ruleset must hold no checks and keep its other rules, its review rule, and its admin bypass"
+    error_message = "the default ruleset must hold no checks and keep its other rules, its review rule, and its admin bypass"
   }
 }
 
