@@ -107,7 +107,7 @@ variable "vulnerability_alerts" {
 }
 
 variable "default_branch" {
-  description = "Name of the default branch, used as the ruleset's name (the ruleset targets ~DEFAULT_BRANCH)."
+  description = "Name of the default branch, used in the ruleset names (the rulesets target ~DEFAULT_BRANCH)."
   type        = string
   default     = "main"
   nullable    = false
@@ -138,7 +138,7 @@ variable "policy" {
   description = <<-EOT
     Per-repository overrides of the profile's policy defaults (ADR-0005). Set
     only what differs from the profile; an omitted or null attribute uses the
-    profile value. Unknown attributes are rejected by the type. The thirteen knobs
+    profile value. Unknown attributes are rejected by the type. The fourteen knobs
     and their profile values are in local.profiles (main.tf):
       auto_init                       bool         create an initial commit; only
                                                    affects creation (set false when
@@ -159,6 +159,12 @@ variable "policy" {
                                       number       ID of the only GitHub App that
                                                    can report the required checks;
                                                    null accepts any app
+      required_status_checks_no_bypass
+                                      bool         let nobody bypass the required
+                                                   checks, organization admins
+                                                   included (ADR-0008); needs
+                                                   branch protection and at least
+                                                   one required check
     Profile values: see local.profiles in main.tf.
   EOT
   type = object({
@@ -175,6 +181,7 @@ variable "policy" {
     required_status_checks                = optional(list(string))
     strict_required_status_checks         = optional(bool)
     required_status_checks_integration_id = optional(number)
+    required_status_checks_no_bypass      = optional(bool)
   })
   default  = {}
   nullable = false
