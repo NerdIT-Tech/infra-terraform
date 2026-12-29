@@ -166,6 +166,22 @@ locals {
       visibility  = "public"
       topics      = ["infrastructure", "devcontainer", "devcontainer-features"]
 
+      # The check names are job names in that repo's workflows. No guard here
+      # reads another repo's workflows, so nothing here checks the names. Each
+      # "X / Y" name ends with the name of a job in NerdIT-Tech/actions. When a
+      # workflow pin there moves, confirm that the job names still match.
+      # Not strict: main runs the tests on every push instead.
+      policy = {
+        required_status_checks = [
+          "Validate feature manifests",
+          "Feature tests passed",
+          "Audit workflows / Audit workflows",
+          "Lint PR title / Lint PR title",
+        ]
+        strict_required_status_checks         = false
+        required_status_checks_integration_id = 15368 # GitHub Actions
+      }
+
       environments = {
         factory-agent   = {}
         factory-publish = {}
