@@ -398,17 +398,14 @@ In the repo's **Settings**:
    - `AWS_REGION`, `TF_STATE_BUCKET`, `TF_AWS_PLAN_ROLE_ARN`,
      `TF_AWS_APPLY_ROLE_ARN` — see
      [One-time AWS setup](#one-time-aws-setup).
-3. **Settings → General → Pull Requests** → set "Default commit message for
-   squash merges" to **"Pull request title"**
-   ([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)) — the one merge-related
-   setting the `github_repository` resource doesn't expose, so it stays a
-   manual one-time step even though the merge-method toggles below don't.
 
 Everything else — branch protection and its required status checks,
 "Require branches to be up to date before merging",
-and the squash-only merge-method toggles — is itself Terraform-managed via
-the `"infra-terraform"` entry in `repositories.tf`, the same as every
-other repo this org manages ([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
+the squash-only merge-method toggles, and the default squash commit title
+([ADR-0009](docs/adr/0009-pr-title-is-the-commit.md)) — is itself
+Terraform-managed via the `"infra-terraform"` entry in `repositories.tf`, the
+same as every other repo this org manages
+([ADR-0005](docs/adr/0005-repository-module-and-profiles.md)).
 It takes effect on this repo's own first `tofu apply`, not a manual
 Settings step.
 
